@@ -1,0 +1,3 @@
+singleton Theme 1.0 Theme.qml
+singleton CalcEngine 1.0 CalcEngine.qml
+CalcButton 1.0 CalcButton.qml

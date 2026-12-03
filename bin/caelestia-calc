@@ -1,0 +1,7 @@
+#!/usr/bin/env fish
+if hyprctl clients | grep -qx '[[:space:]]*title: Caelestia Calc'
+    pkill -9 -f "qs -p.*caelestia-calc"
+else
+    pkill -9 -f "qs -p.*caelestia-calc" 2>/dev/null
+    exec qs -p ~/.local/share/caelestia-calc $argv
+end
