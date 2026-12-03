@@ -1,5 +1,7 @@
 # Caelestia Calc
 
+![Demonstração do Caelestia Calc](https://github.com/brayanluc/caelestia-calc/raw/main/screenshot.png)
+
 Calculadora flutuante para Hyprland + Caelestia Shell feita com Quickshell e `qalc` (`libqalculate`).
 
 ## Recursos
