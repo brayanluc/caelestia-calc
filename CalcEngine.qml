@@ -12,6 +12,7 @@ Singleton {
     property bool hasError: false
     property bool degMode: true
     property var history: []
+    property int historyLimit: 30
 
     property string _pendingExpr: ""
     property bool _commitPending: false
@@ -99,6 +100,17 @@ Singleton {
         lastOp = "replace"
         expr = val
         scheduleEval(false)
+    }
+
+    function setHistoryLimit(val) {
+        const clamped = Math.max(1, Math.min(100, Math.round(val)))
+        if (root.historyLimit === clamped) return
+        root.historyLimit = clamped
+        configFile.setText(JSON.stringify({ historyLimit: clamped }))
+        if (root.history.length > clamped) {
+            root.history = root.history.slice(0, clamped)
+            historyFile.setText(JSON.stringify(root.history))
+        }
     }
 
     function removeHistoryItem(index) {
@@ -240,7 +252,7 @@ Singleton {
                 if (exprMatches) root.hasError = false
                 if (wasCommit) {
                     const entry = { expr: root._pendingExpr, result: clean }
-                    root.history = [entry].concat(root.history).slice(0, 30)
+                    root.history = [entry].concat(root.history).slice(0, root.historyLimit)
                     historyFile.setText(JSON.stringify(root.history))
                     root.lastOp = "commit"
                     root.expr = clean
@@ -266,7 +278,24 @@ Singleton {
         onLoaded: {
             try {
                 const parsed = JSON.parse(text())
-                if (Array.isArray(parsed)) root.history = parsed
+                if (Array.isArray(parsed)) root.history = parsed.slice(0, root.historyLimit)
+            } catch (e) {}
+        }
+    }
+
+    FileView {
+        id: configFile
+        path: Quickshell.env("HOME") + "/.local/state/caelestia/calc-config.json"
+        onLoaded: {
+            try {
+                const parsed = JSON.parse(text())
+                if (parsed && typeof parsed.historyLimit === "number") {
+                    const clamped = Math.max(1, Math.min(100, Math.round(parsed.historyLimit)))
+                    root.historyLimit = clamped
+                    if (root.history.length > clamped) {
+                        root.history = root.history.slice(0, clamped)
+                    }
+                }
             } catch (e) {}
         }
     }

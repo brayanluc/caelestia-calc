@@ -679,6 +679,9 @@ FloatingWindow {
 
             // Gaveta Lateral de Histórico
             Rectangle {
+                id: historyPane
+                property bool settingsOpen: false
+
                 Layout.fillHeight: true
                 Layout.minimumWidth: 220
                 Layout.preferredWidth: 232
@@ -694,19 +697,20 @@ FloatingWindow {
 
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 6
+                        spacing: 5
 
                         Text {
                             text: "Histórico"
                             color: Theme.fgSurface
                             font.family: Theme.fontSans
-                            font.pixelSize: 13
-                            font.weight: Font.DemiBold
+                            font.pixelSize: 14
+                            font.weight: Font.Bold
+                            font.letterSpacing: -0.2
                         }
 
                         Rectangle {
                             visible: CalcEngine.history.length > 0
-                            implicitWidth: countTxt.implicitWidth + 12
+                            implicitWidth: countTxt.implicitWidth + 10
                             implicitHeight: 20
                             radius: 10
                             color: Theme.alpha(Theme.secondaryContainer, 0.65)
@@ -716,9 +720,32 @@ FloatingWindow {
                                 anchors.centerIn: parent
                                 text: CalcEngine.history.length
                                 color: Theme.fgSecondaryContainer
-                                font.family: Theme.fontSans
+                                font.family: Theme.fontMono
                                 font.pixelSize: 11
                                 font.weight: Font.DemiBold
+                            }
+                        }
+
+                        CalcButton {
+                            implicitWidth: 24
+                            implicitHeight: 24
+                            label: "\uf013"
+                            fontFamily: Theme.fontMono
+                            fontSize: 12
+                            isPill: true
+                            rotation: historyPane.settingsOpen ? 60 : 0
+                            bgColor: historyPane.settingsOpen
+                                ? Theme.alpha(Theme.primary, 0.22)
+                                : Theme.alpha(Theme.surfaceContainerHighest, 0.55)
+                            fgColor: historyPane.settingsOpen ? Theme.primary : Theme.fgSurfaceVariant
+                            trailColor: Theme.primary
+                            borderColor: historyPane.settingsOpen
+                                ? Theme.alpha(Theme.primary, 0.32)
+                                : Theme.alpha(Theme.fgSurface, 0.08)
+                            onTriggered: historyPane.settingsOpen = !historyPane.settingsOpen
+
+                            Behavior on rotation {
+                                NumberAnimation { duration: 240; easing.type: Easing.OutBack }
                             }
                         }
 
@@ -726,7 +753,7 @@ FloatingWindow {
 
                         CalcButton {
                             visible: CalcEngine.history.length > 0
-                            implicitWidth: 60
+                            implicitWidth: 54
                             implicitHeight: 24
                             label: "Limpar"
                             fontSize: 11
@@ -745,22 +772,214 @@ FloatingWindow {
                         }
                     }
 
+                    // Gaveta expansível com Slider M3E (limite 1..100)
+                    Item {
+                        id: settingsDrawer
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: historyPane.settingsOpen ? 66 : 0
+                        clip: true
+                        opacity: historyPane.settingsOpen ? 1.0 : 0.0
+                        visible: Layout.preferredHeight > 0.5
+
+                        Behavior on Layout.preferredHeight {
+                            NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
+                        }
+                        Behavior on opacity {
+                            NumberAnimation { duration: 170; easing.type: Easing.OutQuad }
+                        }
+
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            height: 62
+                            radius: 14
+                            color: Theme.alpha(Theme.surfaceContainerHigh, 0.46)
+                            border.width: 1
+                            border.color: Theme.alpha(Theme.primary, 0.16)
+
+                            ColumnLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 10
+                                anchors.rightMargin: 10
+                                anchors.topMargin: 7
+                                anchors.bottomMargin: 7
+                                spacing: 4
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+
+                                    Text {
+                                        text: "Limite salvo"
+                                        color: Theme.fgSurfaceVariant
+                                        font.family: Theme.fontSans
+                                        font.pixelSize: 11
+                                        font.weight: Font.Medium
+                                    }
+
+                                    Item { Layout.fillWidth: true }
+
+                                    Rectangle {
+                                        implicitWidth: limitBadgeTxt.implicitWidth + 12
+                                        implicitHeight: 19
+                                        radius: 9.5
+                                        scale: sliderMouse.pressed ? 1.08 : 1.0
+                                        color: sliderMouse.pressed
+                                            ? Theme.primary
+                                            : Theme.alpha(Theme.primaryContainer, 0.55)
+
+                                        Behavior on scale {
+                                            SpringAnimation { spring: 5.5; damping: 0.32 }
+                                        }
+                                        Behavior on color {
+                                            ColorAnimation { duration: 130 }
+                                        }
+
+                                        Text {
+                                            id: limitBadgeTxt
+                                            anchors.centerIn: parent
+                                            text: Math.round(limitSlider.draftValue)
+                                            color: sliderMouse.pressed ? Theme.fgPrimary : Theme.fgPrimaryContainer
+                                            font.family: Theme.fontMono
+                                            font.pixelSize: 11
+                                            font.weight: Font.Bold
+                                        }
+                                    }
+                                }
+
+                                // Slider Dinâmico Material 3 Expressive (M3E)
+                                Item {
+                                    id: limitSlider
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 24
+
+                                    property real draftValue: CalcEngine.historyLimit
+                                    readonly property real ratio: Math.max(0, Math.min(1, (draftValue - 1) / 99.0))
+                                    readonly property real handleW: sliderMouse.pressed ? 3 : 4
+                                    readonly property real handleH: sliderMouse.pressed ? 22 : 18
+                                    readonly property real gap: 4
+                                    readonly property real handleX: (handleW / 2) + ratio * Math.max(0, width - handleW)
+
+                                    function updateFromX(mx) {
+                                        const usable = Math.max(1, limitSlider.width - limitSlider.handleW)
+                                        const norm = Math.max(0, Math.min(1, (mx - limitSlider.handleW / 2) / usable))
+                                        limitSlider.draftValue = Math.round(1 + norm * 99)
+                                    }
+
+                                    Connections {
+                                        target: CalcEngine
+                                        function onHistoryLimitChanged() {
+                                            if (!sliderMouse.pressed) limitSlider.draftValue = CalcEngine.historyLimit
+                                        }
+                                    }
+
+                                    // Trilha ativa (esquerda)
+                                    Rectangle {
+                                        anchors.left: parent.left
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        height: 10
+                                        radius: 5
+                                        width: Math.max(0, limitSlider.handleX - limitSlider.handleW / 2 - limitSlider.gap)
+                                        visible: width > 1
+                                        color: Theme.primary
+                                    }
+
+                                    // Trilha inativa (direita) com ponto indicador M3E
+                                    Rectangle {
+                                        id: inactiveTrack
+                                        x: limitSlider.handleX + limitSlider.handleW / 2 + limitSlider.gap
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        height: 10
+                                        radius: 5
+                                        width: Math.max(0, limitSlider.width - x)
+                                        visible: width > 1
+                                        color: Theme.alpha(Theme.secondaryContainer, 0.72)
+
+                                        Rectangle {
+                                            anchors.right: parent.right
+                                            anchors.rightMargin: 3
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: 4
+                                            height: 4
+                                            radius: 2
+                                            color: Theme.primary
+                                            visible: inactiveTrack.width > 12
+                                        }
+                                    }
+
+                                    // Pino vertical M3E
+                                    Rectangle {
+                                        x: limitSlider.handleX - width / 2
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: limitSlider.handleW
+                                        height: limitSlider.handleH
+                                        radius: width / 2
+                                        color: Theme.primary
+
+                                        Behavior on width { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                                        Behavior on height { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+                                    }
+
+                                    MouseArea {
+                                        id: sliderMouse
+                                        anchors.fill: parent
+                                        anchors.topMargin: -4
+                                        anchors.bottomMargin: -4
+                                        hoverEnabled: true
+                                        preventStealing: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onPressed: (mouse) => limitSlider.updateFromX(mouse.x)
+                                        onPositionChanged: (mouse) => {
+                                            if (pressed) limitSlider.updateFromX(mouse.x)
+                                        }
+                                        onReleased: CalcEngine.setHistoryLimit(limitSlider.draftValue)
+                                    }
+
+                                    WheelHandler {
+                                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                                        onWheel: (event) => {
+                                            const step = (event.modifiers & Qt.ShiftModifier) ? 5 : 1
+                                            const delta = event.angleDelta.y > 0 ? step : -step
+                                            const next = Math.max(1, Math.min(100, Math.round(limitSlider.draftValue) + delta))
+                                            limitSlider.draftValue = next
+                                            CalcEngine.setHistoryLimit(next)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     Item {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         clip: true
 
-                        Text {
+                        Column {
                             anchors.centerIn: parent
-                            text: "Sem cálculos ainda"
-                            color: Theme.fgSurfaceVariant
-                            font.family: Theme.fontSans
-                            font.pixelSize: 12
+                            spacing: 3
                             opacity: (CalcEngine.history.length === 0 && !win.clearingHistory) ? 1.0 : 0.0
                             scale: opacity > 0.5 ? 1.0 : 0.94
 
                             Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutQuad } }
                             Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: "Sem cálculos ainda"
+                                color: Theme.fgSurfaceVariant
+                                font.family: Theme.fontSans
+                                font.pixelSize: 13
+                                font.weight: Font.Medium
+                            }
+
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: "Pressione = para salvar"
+                                color: Theme.alpha(Theme.fgSurfaceVariant, 0.58)
+                                font.family: Theme.fontSans
+                                font.pixelSize: 11
+                            }
                         }
 
                         ListView {
@@ -797,7 +1016,7 @@ FloatingWindow {
                                     }
                                 }
 
-                            Component.onCompleted: {
+                                Component.onCompleted: {
                                     if (win.clearingHistory) {
                                         removing = true
                                         height = 0
@@ -886,8 +1105,8 @@ FloatingWindow {
 
                                     ColumnLayout {
                                         anchors.fill: parent
-                                        anchors.leftMargin: (itemCard.itemHovered || histWrap.removing) ? 40 : 10
-                                        anchors.rightMargin: 10
+                                        anchors.leftMargin: (itemCard.itemHovered || histWrap.removing) ? 40 : 12
+                                        anchors.rightMargin: 12
                                         anchors.topMargin: 6
                                         anchors.bottomMargin: 6
                                         spacing: 2
@@ -899,19 +1118,34 @@ FloatingWindow {
                                             horizontalAlignment: Text.AlignRight
                                             elide: Text.ElideLeft
                                             text: modelData.expr
-                                            color: Theme.fgSurfaceVariant
-                                            font.family: Theme.fontSans
+                                            color: Theme.alpha(Theme.fgSurfaceVariant, 0.88)
+                                            font.family: Theme.fontMono
                                             font.pixelSize: 11
                                         }
-                                        Text {
+
+                                        RowLayout {
                                             Layout.fillWidth: true
-                                            horizontalAlignment: Text.AlignRight
-                                            elide: Text.ElideLeft
-                                            text: "= " + modelData.result
-                                            color: Theme.primary
-                                            font.family: Theme.fontSans
-                                            font.pixelSize: 15
-                                            font.weight: Font.DemiBold
+                                            spacing: 4
+
+                                            Item { Layout.fillWidth: true }
+
+                                            Text {
+                                                text: "="
+                                                color: Theme.alpha(Theme.primary, 0.68)
+                                                font.family: Theme.fontMono
+                                                font.pixelSize: 13
+                                                font.weight: Font.Medium
+                                            }
+
+                                            Text {
+                                                Layout.maximumWidth: Math.max(40, itemCard.width - ((itemCard.itemHovered || histWrap.removing) ? 68 : 40))
+                                                elide: Text.ElideRight
+                                                text: modelData.result
+                                                color: Theme.primary
+                                                font.family: Theme.fontMono
+                                                font.pixelSize: 15
+                                                font.weight: Font.Bold
+                                            }
                                         }
                                     }
 
