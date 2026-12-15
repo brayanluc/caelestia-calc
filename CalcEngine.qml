@@ -205,7 +205,7 @@ Singleton {
             root.abortQalc(false)
             if (wasCommit) {
                 root.hasError = true
-                root.preview = "Erro"
+                root.preview = I18n.t("error")
             } else {
                 root.preview = ""
             }
@@ -243,7 +243,7 @@ Singleton {
             if (failed) {
                 if (wasCommit) {
                     root.hasError = true
-                    root.preview = "Erro"
+                    root.preview = I18n.t("error")
                 } else if (exprMatches) {
                     root.preview = ""
                 }

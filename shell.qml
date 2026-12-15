@@ -344,9 +344,11 @@ FloatingWindow {
                                 Item { Layout.fillWidth: true }
 
                                 CalcButton {
-                                    implicitWidth: win.copiedFlash ? 84 : 78
+                                    implicitWidth: I18n.isPt
+                                        ? (win.copiedFlash ? 84 : 78)
+                                        : (win.copiedFlash ? 78 : 68)
                                     implicitHeight: 26
-                                    label: win.copiedFlash ? "✓ Copiado" : "⧉ Copiar"
+                                    label: win.copiedFlash ? ("✓ " + I18n.t("copied")) : ("⧉ " + I18n.t("copy"))
                                     fontSize: 11
                                     fontWeight: Font.DemiBold
                                     isPill: true
@@ -773,7 +775,7 @@ FloatingWindow {
                             spacing: 5
 
                             Text {
-                                text: "Histórico"
+                                text: I18n.t("history")
                                 color: Theme.fgSurface
                                 font.family: Theme.fontSans
                                 font.pixelSize: 14
@@ -828,7 +830,7 @@ FloatingWindow {
                                 visible: CalcEngine.history.length > 0
                                 implicitWidth: 58
                                 implicitHeight: 28
-                                label: "Limpar"
+                                label: I18n.t("clear")
                                 fontSize: 11
                                 fontWeight: Font.DemiBold
                                 isPill: true
@@ -883,7 +885,7 @@ FloatingWindow {
                                         Layout.fillWidth: true
 
                                         Text {
-                                            text: "Limite salvo"
+                                            text: I18n.t("historyLimit")
                                             color: Theme.fgSurfaceVariant
                                             font.family: Theme.fontSans
                                             font.pixelSize: 11
@@ -1041,7 +1043,7 @@ FloatingWindow {
 
                                 Text {
                                     anchors.horizontalCenter: parent.horizontalCenter
-                                    text: "Sem cálculos ainda"
+                                    text: I18n.t("emptyTitle")
                                     color: Theme.fgSurfaceVariant
                                     font.family: Theme.fontSans
                                     font.pixelSize: 13
@@ -1050,7 +1052,7 @@ FloatingWindow {
 
                                 Text {
                                     anchors.horizontalCenter: parent.horizontalCenter
-                                    text: "Pressione = para salvar"
+                                    text: I18n.t("emptyHint")
                                     color: Theme.alpha(Theme.fgSurfaceVariant, 0.72)
                                     font.family: Theme.fontSans
                                     font.pixelSize: 11

@@ -1,8 +1,10 @@
 [Desktop Entry]
 Type=Application
 Name=Caelestia Calc
-GenericName=Calculadora
-Comment=Calculadora flutuante para Caelestia Shell
+GenericName=Calculator
+GenericName[pt_BR]=Calculadora
+Comment=Floating calculator for Caelestia Shell
+Comment[pt_BR]=Calculadora flutuante para Caelestia Shell
 Exec=@EXEC@
 Icon=@ICON@
 Terminal=false
