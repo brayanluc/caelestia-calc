@@ -14,6 +14,7 @@ Singleton {
     property var history: []
     property int historyLimit: 30
 
+    property bool _configLoaded: false
     property string _pendingExpr: ""
     property bool _commitPending: false
     property int _evalGen: 0
@@ -24,24 +25,24 @@ Singleton {
     signal buttonFlash(string token)
 
     function append(token) {
-        const ops = ["+", "−", "×", "÷", "^"]
+        const ops = ["+", "−", "-", "×", "÷", "^"]
         const isOp = ops.indexOf(token) !== -1
         const last = expr.length > 0 ? expr.slice(-1) : ""
 
         if (expr === "") {
-            if ((isOp && token !== "−") || token === "%" || token === "!" || token === ")") return
+            if ((isOp && token !== "−" && token !== "-") || token === "%" || token === "!" || token === ")") return
             if (token === ".") token = "0."
         } else if (isOp) {
             if (last === "(") {
-                if (token !== "−") return
+                if (token !== "−" && token !== "-") return
             } else if (ops.indexOf(last) !== -1) {
-                if (!(token === "−" && (last === "×" || last === "÷" || last === "^"))) {
+                if (!((token === "−" || token === "-") && (last === "×" || last === "÷" || last === "^"))) {
                     let trimmed = expr
                     while (trimmed.length > 0 && ops.indexOf(trimmed.slice(-1)) !== -1) {
                         trimmed = trimmed.slice(0, -1)
                     }
-                    if (trimmed === "" && token !== "−") return
-                    if (trimmed.slice(-1) === "(" && token !== "−") return
+                    if (trimmed === "" && token !== "−" && token !== "-") return
+                    if (trimmed.slice(-1) === "(" && token !== "−" && token !== "-") return
                     hasError = false
                     lastOp = "backspace"
                     expr = trimmed
@@ -86,7 +87,7 @@ Singleton {
     function commit() {
         buttonFlash("=")
         const trimmed = expr.trim()
-        if (!trimmed || /[+−×÷^.(]$/.test(trimmed)) return
+        if (!trimmed || /[+−\-×÷^.(]$/.test(trimmed)) return
         scheduleEval(true)
     }
 
@@ -128,7 +129,7 @@ Singleton {
 
     function copyResult() {
         const target = preview && !hasError ? preview : expr
-        if (target) Quickshell.execDetached(["wl-copy", target])
+        if (target) Quickshell.execDetached(["wl-copy", "--", target])
     }
 
     function abortQalc(restartAfter) {
@@ -147,7 +148,7 @@ Singleton {
 
     function scheduleEval(commitMode) {
         const trimmed = expr.trim()
-        if (!trimmed || /[+−×÷^.(]$/.test(trimmed)) {
+        if (!trimmed || /[+−\-×÷^.(]$/.test(trimmed)) {
             _commitPending = false
             preview = ""
             hasError = false
@@ -251,9 +252,11 @@ Singleton {
                 const clean = lines[lines.length - 1].trim()
                 if (exprMatches) root.hasError = false
                 if (wasCommit) {
-                    const entry = { expr: root._pendingExpr, result: clean }
-                    root.history = [entry].concat(root.history).slice(0, root.historyLimit)
-                    historyFile.setText(JSON.stringify(root.history))
+                    if (clean !== root._pendingExpr) {
+                        const entry = { expr: root._pendingExpr, result: clean }
+                        root.history = [entry].concat(root.history).slice(0, root.historyLimit)
+                        historyFile.setText(JSON.stringify(root.history))
+                    }
                     root.lastOp = "commit"
                     root.expr = clean
                     root.preview = ""
@@ -274,29 +277,37 @@ Singleton {
 
     FileView {
         id: historyFile
-        path: Quickshell.env("HOME") + "/.local/state/caelestia/calc-history.json"
+        path: Theme.stateDir + "/calc-history.json"
         onLoaded: {
             try {
                 const parsed = JSON.parse(text())
-                if (Array.isArray(parsed)) root.history = parsed.slice(0, root.historyLimit)
+                if (Array.isArray(parsed)) {
+                    root.history = root._configLoaded ? parsed.slice(0, root.historyLimit) : parsed
+                }
             } catch (e) {}
         }
     }
 
     FileView {
         id: configFile
-        path: Quickshell.env("HOME") + "/.local/state/caelestia/calc-config.json"
+        path: Theme.stateDir + "/calc-config.json"
         onLoaded: {
+            root._configLoaded = true
             try {
                 const parsed = JSON.parse(text())
                 if (parsed && typeof parsed.historyLimit === "number") {
-                    const clamped = Math.max(1, Math.min(100, Math.round(parsed.historyLimit)))
-                    root.historyLimit = clamped
-                    if (root.history.length > clamped) {
-                        root.history = root.history.slice(0, clamped)
-                    }
+                    root.historyLimit = Math.max(1, Math.min(100, Math.round(parsed.historyLimit)))
                 }
             } catch (e) {}
+            if (root.history.length > root.historyLimit) {
+                root.history = root.history.slice(0, root.historyLimit)
+            }
+        }
+        onLoadFailed: {
+            root._configLoaded = true
+            if (root.history.length > root.historyLimit) {
+                root.history = root.history.slice(0, root.historyLimit)
+            }
         }
     }
 }

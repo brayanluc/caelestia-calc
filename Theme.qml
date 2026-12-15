@@ -27,8 +27,33 @@ Singleton {
     property color fgTertiaryContainer: "#000000"
     property color error: "#ffb4ab"
 
-    readonly property string fontMono: "JetBrainsMono Nerd Font"
-    readonly property string fontSans: "Google Sans Flex"
+    readonly property string stateDir: {
+        const xdg = Quickshell.env("XDG_STATE_HOME")
+        return (xdg && xdg.length > 0 ? xdg : Quickshell.env("HOME") + "/.local/state") + "/caelestia"
+    }
+
+    readonly property bool isHyprland: {
+        const sig = Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE")
+        return sig !== undefined && sig !== null && sig.length > 0
+    }
+
+    function pickFont(candidates, fallback) {
+        const avail = Qt.fontFamilies()
+        for (let i = 0; i < candidates.length; i++) {
+            if (avail.indexOf(candidates[i]) !== -1) return candidates[i]
+        }
+        return fallback
+    }
+
+    readonly property string fontMono: pickFont(
+        ["JetBrainsMono Nerd Font", "JetBrains Mono", "CaskaydiaCove Nerd Font", "FiraCode Nerd Font", "Noto Sans Mono"],
+        "monospace"
+    )
+    readonly property string fontSans: pickFont(
+        ["Google Sans Flex", "Rubik", "Inter", "Noto Sans"],
+        "sans-serif"
+    )
+    readonly property bool hasNerdFont: /Nerd Font/i.test(fontMono)
 
     function alpha(c, a) {
         return Qt.rgba(c.r, c.g, c.b, a)
@@ -67,7 +92,7 @@ Singleton {
     }
 
     FileView {
-        path: Quickshell.env("HOME") + "/.local/state/caelestia/scheme.json"
+        path: root.stateDir + "/scheme.json"
         watchChanges: true
         onFileChanged: reload()
         onLoaded: root.parseScheme(text())

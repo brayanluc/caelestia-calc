@@ -13,6 +13,7 @@ FloatingWindow {
     implicitWidth: 596
     implicitHeight: 628
     minimumSize: Qt.size(596, 628)
+    maximumSize: Qt.size(596, 628)
 
     property bool copiedFlash: false
     property bool clearingHistory: false
@@ -43,7 +44,7 @@ FloatingWindow {
     readonly property bool showLivePreview: CalcEngine.preview !== ""
         && !CalcEngine.hasError
         && CalcEngine.preview !== CalcEngine.expr
-        && /[+−×÷%^!()√πe]|sin|cos|tan|ln|log/.test(CalcEngine.expr)
+        && /[+−\-×÷%^!()√πe]|sin|cos|tan|ln|log/.test(CalcEngine.expr)
 
     Timer {
         id: copyTimer
@@ -161,7 +162,7 @@ FloatingWindow {
         id: frame
         anchors.fill: parent
         radius: 20
-        color: Theme.alpha(Theme.surface, 0.52)
+        color: Theme.alpha(Theme.surface, Theme.isHyprland ? 0.58 : 0.94)
         focus: true
 
         Component.onCompleted: frame.forceActiveFocus()
@@ -175,6 +176,8 @@ FloatingWindow {
                 CalcEngine.backspace()
             } else if (e.key === Qt.Key_Escape) {
                 CalcEngine.clear()
+            } else if ((e.modifiers & Qt.ControlModifier) && (e.key === Qt.Key_Q || e.key === Qt.Key_W)) {
+                Qt.quit()
             } else if ((e.modifiers & Qt.ControlModifier) && e.key === Qt.Key_C) {
                 win.triggerCopy()
             } else if (e.text === "s") {
@@ -188,415 +191,485 @@ FloatingWindow {
             e.accepted = true
         }
 
-        RowLayout {
+        ColumnLayout {
             anchors.fill: parent
-            anchors.margins: 14
-            spacing: 12
+            anchors.topMargin: 10
+            anchors.bottomMargin: 14
+            anchors.leftMargin: 14
+            anchors.rightMargin: 14
+            spacing: 8
 
-            // Coluna Principal: Visor + Científica + Teclado Numérico
-            ColumnLayout {
-                id: calcColumn
+            // Barra Superior Minimalista (arraste da janela + botão fechar discreto)
+            Item {
                 Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.minimumWidth: 304
-                Layout.preferredWidth: 312
-                spacing: 10
+                Layout.preferredHeight: 26
 
-                // Card do Visor
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 146
-                    radius: 20
-                    color: Theme.alpha(Theme.surfaceContainerLow, 0.42)
-                    border.width: 1
-                    border.color: Theme.alpha(Theme.fgSurface, 0.06)
+                MouseArea {
+                    anchors.fill: parent
+                    onPressed: win.startSystemMove()
+                }
 
-                    MouseArea {
-                        anchors.fill: parent
-                        onPressed: win.startSystemMove()
-                        onDoubleClicked: win.triggerCopy()
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 6
+                    anchors.rightMargin: 2
+                    spacing: 8
+
+                    Text {
+                        text: "Caelestia Calc"
+                        color: Theme.alpha(Theme.fgSurfaceVariant, 0.78)
+                        font.family: Theme.fontSans
+                        font.pixelSize: 12
+                        font.weight: Font.Medium
+                        font.letterSpacing: 0.1
                     }
 
-                    ColumnLayout {
-                        anchors.fill: parent
-                        anchors.margins: 12
-                        spacing: 4
+                    Item { Layout.fillWidth: true }
 
-                        // Barra interna do visor
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 6
+                    Rectangle {
+                        id: closeWinBtn
+                        implicitWidth: 26
+                        implicitHeight: 26
+                        radius: closeWinMouse.pressed ? 8 : 13
+                        color: closeWinMouse.pressed
+                            ? Theme.alpha(Theme.error, 0.30)
+                            : (closeWinMouse.containsMouse
+                                ? Theme.alpha(Theme.error, 0.20)
+                                : Theme.alpha(Theme.surfaceContainerHigh, 0.50))
+                        border.width: 1
+                        border.color: closeWinMouse.containsMouse
+                            ? Theme.alpha(Theme.error, 0.28)
+                            : Theme.alpha(Theme.fgSurface, 0.06)
+                        scale: closeWinMouse.pressed ? 0.90 : (closeWinMouse.containsMouse ? 1.04 : 1.0)
 
-                            CalcButton {
-                                implicitWidth: 46
-                                implicitHeight: 26
-                                label: CalcEngine.degMode ? "DEG" : "RAD"
-                                fontSize: 11
-                                fontWeight: Font.DemiBold
-                                isPill: true
-                                bgColor: CalcEngine.degMode
-                                    ? Theme.alpha(Theme.secondaryContainer, 0.68)
-                                    : Theme.alpha(Theme.tertiaryContainer, 0.78)
-                                fgColor: CalcEngine.degMode
-                                    ? Theme.fgSecondaryContainer
-                                    : Theme.fgTertiaryContainer
-                                borderColor: CalcEngine.degMode
-                                    ? Theme.alpha(Theme.fgSurface, 0.07)
-                                    : Theme.alpha(Theme.tertiary, 0.35)
-                                trailColor: CalcEngine.degMode ? Theme.primary : Theme.tertiary
-                                onTriggered: CalcEngine.toggleAngle()
-                            }
+                        Behavior on color { ColorAnimation { duration: 130 } }
+                        Behavior on border.color { ColorAnimation { duration: 130 } }
+                        Behavior on radius { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                        Behavior on scale { SpringAnimation { spring: 5.5; damping: 0.32 } }
 
-                            CalcButton {
-                                visible: CalcEngine.history.length > 0
-                                implicitWidth: 44
-                                implicitHeight: 26
-                                label: "ANS"
-                                fontSize: 11
-                                fontWeight: Font.DemiBold
-                                isPill: true
-                                bgColor: Theme.alpha(Theme.surfaceContainerHigh, 0.48)
-                                fgColor: Theme.fgSurface
-                                onTriggered: CalcEngine.append(CalcEngine.history[0].result)
-                            }
+                        Text {
+                            anchors.centerIn: parent
+                            text: "✕"
+                            color: closeWinMouse.containsMouse ? Theme.error : Theme.fgSurfaceVariant
+                            font.family: Theme.fontSans
+                            font.pixelSize: 11
+                            font.weight: Font.Bold
 
-                            Item { Layout.fillWidth: true }
-
-                            CalcButton {
-                                implicitWidth: win.copiedFlash ? 84 : 78
-                                implicitHeight: 26
-                                label: win.copiedFlash ? "✓ Copiado" : "⧉ Copiar"
-                                fontSize: 11
-                                fontWeight: Font.DemiBold
-                                isPill: true
-                                bgColor: win.copiedFlash
-                                    ? Theme.primaryContainer
-                                    : Theme.alpha(Theme.secondaryContainer, 0.56)
-                                fgColor: win.copiedFlash
-                                    ? Theme.fgPrimaryContainer
-                                    : Theme.fgSecondaryContainer
-                                onTriggered: win.triggerCopy()
-                            }
+                            Behavior on color { ColorAnimation { duration: 120 } }
                         }
 
-                        Item { Layout.fillHeight: true }
+                        MouseArea {
+                            id: closeWinMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: Qt.quit()
+                        }
+                    }
+                }
+            }
 
-                        // Linha Principal: Expressão digitada + transição de subida ao confirmar
-                        Item {
-                            id: exprContainer
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 44
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                spacing: 12
 
-                            readonly property bool hasLeftOverflow: exprRow.width > exprFlick.width && exprFlick.contentX > 2
-                            readonly property bool hasRightOverflow: exprRow.width > exprFlick.width
-                                && exprFlick.contentX < (exprRow.width - exprFlick.width - 2)
+                // Coluna Principal: Visor + Científica + Teclado Numérico
+                ColumnLayout {
+                    id: calcColumn
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.minimumWidth: 304
+                    Layout.preferredWidth: 312
+                    spacing: 10
 
-                            Text {
-                                id: commitMeasure
-                                visible: false
-                                font.family: Theme.fontSans
-                                font.pixelSize: 36
-                                font.weight: Font.Bold
-                                text: commitOldExpr.text
+                    // Card do Visor
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 124
+                        radius: 20
+                        color: Theme.alpha(Theme.surfaceContainerLow, Theme.isHyprland ? 0.56 : 0.72)
+                        border.width: 1
+                        border.color: Theme.alpha(Theme.fgSurface, 0.06)
+
+                        MouseArea {
+                            anchors.fill: parent
+                            onPressed: win.startSystemMove()
+                            onDoubleClicked: win.triggerCopy()
+                        }
+
+                        ColumnLayout {
+                            anchors.fill: parent
+                            anchors.margins: 12
+                            spacing: 2
+
+                            // Barra interna do visor
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 6
+
+                                CalcButton {
+                                    implicitWidth: 46
+                                    implicitHeight: 26
+                                    label: CalcEngine.degMode ? "DEG" : "RAD"
+                                    fontSize: 11
+                                    fontWeight: Font.DemiBold
+                                    isPill: true
+                                    bgColor: CalcEngine.degMode
+                                        ? Theme.alpha(Theme.secondaryContainer, 0.68)
+                                        : Theme.alpha(Theme.tertiaryContainer, 0.78)
+                                    fgColor: CalcEngine.degMode
+                                        ? Theme.fgSecondaryContainer
+                                        : Theme.fgTertiaryContainer
+                                    borderColor: CalcEngine.degMode
+                                        ? Theme.alpha(Theme.fgSurface, 0.07)
+                                        : Theme.alpha(Theme.tertiary, 0.35)
+                                    trailColor: CalcEngine.degMode ? Theme.primary : Theme.tertiary
+                                    onTriggered: CalcEngine.toggleAngle()
+                                }
+
+                                CalcButton {
+                                    visible: CalcEngine.history.length > 0
+                                    implicitWidth: 44
+                                    implicitHeight: 26
+                                    label: "ANS"
+                                    fontSize: 11
+                                    fontWeight: Font.DemiBold
+                                    isPill: true
+                                    bgColor: Theme.alpha(Theme.surfaceContainerHigh, 0.56)
+                                    fgColor: Theme.fgSurface
+                                    onTriggered: CalcEngine.append(CalcEngine.history[0].result)
+                                }
+
+                                Item { Layout.fillWidth: true }
+
+                                CalcButton {
+                                    implicitWidth: win.copiedFlash ? 84 : 78
+                                    implicitHeight: 26
+                                    label: win.copiedFlash ? "✓ Copiado" : "⧉ Copiar"
+                                    fontSize: 11
+                                    fontWeight: Font.DemiBold
+                                    isPill: true
+                                    bgColor: win.copiedFlash
+                                        ? Theme.primaryContainer
+                                        : Theme.alpha(Theme.secondaryContainer, 0.58)
+                                    fgColor: win.copiedFlash
+                                        ? Theme.fgPrimaryContainer
+                                        : Theme.fgSecondaryContainer
+                                    onTriggered: win.triggerCopy()
+                                }
                             }
 
-                            // Expressão antiga subindo e sumindo ao apertar Enter
-                            Text {
-                                id: commitOldExpr
-                                anchors.right: parent.right
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: parent.width
-                                horizontalAlignment: Text.AlignRight
-                                elide: Text.ElideLeft
-                                font.family: Theme.fontSans
-                                font.pixelSize: {
-                                    const avail = Math.max(1, exprContainer.width - 4)
-                                    if (commitMeasure.implicitWidth <= avail) return 36
-                                    return Math.max(27, Math.floor(36 * avail / commitMeasure.implicitWidth))
-                                }
-                                font.weight: Font.Bold
-                                color: Theme.fgSurfaceVariant
-                                opacity: 0
-                                property real slideY: 0
-                                transform: Translate { y: commitOldExpr.slideY }
+                            Item { Layout.fillHeight: true }
 
-                                ParallelAnimation {
-                                    id: commitOutAnim
-                                    NumberAnimation { target: commitOldExpr; property: "opacity"; from: 0.85; to: 0.0; duration: 190; easing.type: Easing.OutQuad }
-                                    NumberAnimation { target: commitOldExpr; property: "slideY"; from: 0; to: -24; duration: 210; easing.type: Easing.OutCubic }
-                                    NumberAnimation { target: commitOldExpr; property: "scale"; from: 1.0; to: 0.90; duration: 210; easing.type: Easing.OutCubic }
-                                }
-                            }
+                            // Linha Principal: Expressão digitada + transição de subida ao confirmar
+                            Item {
+                                id: exprContainer
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 44
 
-                            Text {
-                                id: zeroPlaceholder
-                                anchors.right: parent.right
-                                anchors.verticalCenter: parent.verticalCenter
-                                transformOrigin: Item.Right
-                                text: "0"
-                                color: Theme.fgSurface
-                                font.family: Theme.fontSans
-                                font.pixelSize: 36
-                                font.weight: Font.Bold
-                                opacity: exprModel.count === 0 ? 1.0 : 0.0
-                                scale: exprModel.count === 0 ? 1.0 : 0.85
+                                readonly property bool hasLeftOverflow: exprRow.width > exprFlick.width && exprFlick.contentX > 2
+                                readonly property bool hasRightOverflow: exprRow.width > exprFlick.width
+                                    && exprFlick.contentX < (exprRow.width - exprFlick.width - 2)
 
-                                property real slideY: 0
-                                transform: Translate { y: zeroPlaceholder.slideY }
-
-                                Behavior on opacity {
-                                    enabled: !zeroClearAnim.running
-                                    NumberAnimation { duration: 140 }
-                                }
-                                Behavior on scale {
-                                    enabled: !zeroClearAnim.running
-                                    NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+                                Text {
+                                    id: commitMeasure
+                                    visible: false
+                                    font.family: Theme.fontSans
+                                    font.pixelSize: 36
+                                    font.weight: Font.Bold
+                                    text: commitOldExpr.text
                                 }
 
-                                ParallelAnimation {
-                                    id: zeroClearAnim
-                                    NumberAnimation { target: zeroPlaceholder; property: "opacity"; from: 0.30; to: 1.0; duration: 150; easing.type: Easing.OutQuad }
-                                    NumberAnimation { target: zeroPlaceholder; property: "scale"; from: 0.65; to: 1.0; duration: 240; easing.type: Easing.OutBack }
-                                    NumberAnimation { target: zeroPlaceholder; property: "slideY"; from: -8; to: 0; duration: 200; easing.type: Easing.OutCubic }
-                                }
-                            }
+                                // Expressão antiga subindo e sumindo ao apertar Enter
+                                Text {
+                                    id: commitOldExpr
+                                    anchors.right: parent.right
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: parent.width
+                                    horizontalAlignment: Text.AlignRight
+                                    elide: Text.ElideLeft
+                                    font.family: Theme.fontSans
+                                    font.pixelSize: {
+                                        const avail = Math.max(1, exprContainer.width - 4)
+                                        if (commitMeasure.implicitWidth <= avail) return 36
+                                        return Math.max(27, Math.floor(36 * avail / commitMeasure.implicitWidth))
+                                    }
+                                    font.weight: Font.Bold
+                                    color: Theme.fgSurfaceVariant
+                                    opacity: 0
+                                    property real slideY: 0
+                                    transform: Translate { y: commitOldExpr.slideY }
 
-                            Text {
-                                id: ghostChar
-                                anchors.right: parent.right
-                                anchors.verticalCenter: parent.verticalCenter
-                                font.family: Theme.fontSans
-                                font.pixelSize: win.displayFontSize
-                                font.weight: Font.Bold
-                                color: Theme.fgSurface
-                                opacity: 0
-                                property real slideY: 0
-                                transform: Translate { y: ghostChar.slideY }
-
-                                ParallelAnimation {
-                                    id: ghostAnim
-                                    NumberAnimation { target: ghostChar; property: "opacity"; from: 0.9; to: 0.0; duration: 140 }
-                                    NumberAnimation { target: ghostChar; property: "scale"; from: 1.0; to: 0.45; duration: 140; easing.type: Easing.InCubic }
-                                    NumberAnimation { target: ghostChar; property: "slideY"; from: 0; to: -10; duration: 140; easing.type: Easing.InCubic }
-                                }
-                            }
-
-                            Flickable {
-                                id: exprFlick
-                                anchors.fill: parent
-                                anchors.topMargin: -4
-                                anchors.bottomMargin: -4
-                                clip: !commitRiseAnim.running && exprRow.width > width
-                                interactive: exprRow.width > width
-                                boundsBehavior: Flickable.StopAtBounds
-                                contentWidth: Math.max(width, exprRow.width)
-                                contentHeight: height
-
-                                NumberAnimation {
-                                    id: exprScrollAnim
-                                    target: exprFlick
-                                    property: "contentX"
-                                    duration: 160
-                                    easing.type: Easing.OutCubic
-                                }
-
-                                function panBy(delta) {
-                                    win._stickToEnd = false
-                                    const maxX = Math.max(0, exprRow.width - width)
-                                    exprScrollAnim.to = Math.max(0, Math.min(maxX, contentX + delta))
-                                    exprScrollAnim.restart()
-                                }
-
-                                onMovementStarted: win._stickToEnd = false
-                                onWidthChanged: {
-                                    const maxX = Math.max(0, exprRow.width - width)
-                                    if (win._stickToEnd) contentX = maxX
-                                    else if (contentX > maxX) contentX = maxX
-                                }
-
-                                WheelHandler {
-                                    enabled: exprRow.width > exprFlick.width
-                                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                                    onWheel: (event) => {
-                                        win._stickToEnd = false
-                                        const delta = event.angleDelta.x !== 0 ? event.angleDelta.x : event.angleDelta.y
-                                        const maxX = Math.max(0, exprRow.width - exprFlick.width)
-                                        exprFlick.contentX = Math.max(0, Math.min(maxX, exprFlick.contentX - delta * 0.6))
-                                        event.accepted = true
+                                    ParallelAnimation {
+                                        id: commitOutAnim
+                                        NumberAnimation { target: commitOldExpr; property: "opacity"; from: 0.85; to: 0.0; duration: 190; easing.type: Easing.OutQuad }
+                                        NumberAnimation { target: commitOldExpr; property: "slideY"; from: 0; to: -24; duration: 210; easing.type: Easing.OutCubic }
+                                        NumberAnimation { target: commitOldExpr; property: "scale"; from: 1.0; to: 0.90; duration: 210; easing.type: Easing.OutCubic }
                                     }
                                 }
 
-                                Row {
-                                    id: exprRow
-                                    height: parent.height
-                                    x: Math.max(0, exprFlick.width - width)
+                                Text {
+                                    id: zeroPlaceholder
+                                    anchors.right: parent.right
+                                    anchors.verticalCenter: parent.verticalCenter
                                     transformOrigin: Item.Right
+                                    text: "0"
+                                    color: Theme.fgSurface
+                                    font.family: Theme.fontSans
+                                    font.pixelSize: 36
+                                    font.weight: Font.Bold
+                                    opacity: exprModel.count === 0 ? 1.0 : 0.0
+                                    scale: exprModel.count === 0 ? 1.0 : 0.85
 
-                                    property real riseY: 0
-                                    transform: Translate { y: exprRow.riseY }
+                                    property real slideY: 0
+                                    transform: Translate { y: zeroPlaceholder.slideY }
 
+                                    Behavior on opacity {
+                                        enabled: !zeroClearAnim.running
+                                        NumberAnimation { duration: 140 }
+                                    }
+                                    Behavior on scale {
+                                        enabled: !zeroClearAnim.running
+                                        NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+                                    }
+
+                                    ParallelAnimation {
+                                        id: zeroClearAnim
+                                        NumberAnimation { target: zeroPlaceholder; property: "opacity"; from: 0.30; to: 1.0; duration: 150; easing.type: Easing.OutQuad }
+                                        NumberAnimation { target: zeroPlaceholder; property: "scale"; from: 0.65; to: 1.0; duration: 240; easing.type: Easing.OutBack }
+                                        NumberAnimation { target: zeroPlaceholder; property: "slideY"; from: -8; to: 0; duration: 200; easing.type: Easing.OutCubic }
+                                    }
+                                }
+
+                                Text {
+                                    id: ghostChar
+                                    anchors.right: parent.right
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    font.family: Theme.fontSans
+                                    font.pixelSize: win.displayFontSize
+                                    font.weight: Font.Bold
+                                    color: Theme.fgSurface
+                                    opacity: 0
+                                    property real slideY: 0
+                                    transform: Translate { y: ghostChar.slideY }
+
+                                    ParallelAnimation {
+                                        id: ghostAnim
+                                        NumberAnimation { target: ghostChar; property: "opacity"; from: 0.9; to: 0.0; duration: 140 }
+                                        NumberAnimation { target: ghostChar; property: "scale"; from: 1.0; to: 0.45; duration: 140; easing.type: Easing.InCubic }
+                                        NumberAnimation { target: ghostChar; property: "slideY"; from: 0; to: -10; duration: 140; easing.type: Easing.InCubic }
+                                    }
+                                }
+
+                                Flickable {
+                                    id: exprFlick
+                                    anchors.fill: parent
+                                    anchors.topMargin: -4
+                                    anchors.bottomMargin: -4
+                                    clip: !commitRiseAnim.running && exprRow.width > width
+                                    interactive: exprRow.width > width
+                                    boundsBehavior: Flickable.StopAtBounds
+                                    contentWidth: Math.max(width, exprRow.width)
+                                    contentHeight: height
+
+                                    NumberAnimation {
+                                        id: exprScrollAnim
+                                        target: exprFlick
+                                        property: "contentX"
+                                        duration: 160
+                                        easing.type: Easing.OutCubic
+                                    }
+
+                                    function panBy(delta) {
+                                        win._stickToEnd = false
+                                        const maxX = Math.max(0, exprRow.width - width)
+                                        exprScrollAnim.to = Math.max(0, Math.min(maxX, contentX + delta))
+                                        exprScrollAnim.restart()
+                                    }
+
+                                    onMovementStarted: win._stickToEnd = false
                                     onWidthChanged: {
-                                        const maxX = Math.max(0, width - exprFlick.width)
-                                        if (win._stickToEnd) exprFlick.contentX = maxX
-                                        else if (exprFlick.contentX > maxX) exprFlick.contentX = maxX
+                                        const maxX = Math.max(0, exprRow.width - width)
+                                        if (win._stickToEnd) contentX = maxX
+                                        else if (contentX > maxX) contentX = maxX
                                     }
 
-                                    // Pulso padrão ao colar do histórico
-                                    ParallelAnimation {
-                                        id: displayPulse
-                                        NumberAnimation { target: exprRow; property: "opacity"; from: 0.35; to: 1.0; duration: 170 }
-                                        NumberAnimation { target: exprRow; property: "scale"; from: 0.93; to: 1.0; duration: 190; easing.type: Easing.OutBack }
+                                    WheelHandler {
+                                        enabled: exprRow.width > exprFlick.width
+                                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                                        onWheel: (event) => {
+                                            win._stickToEnd = false
+                                            const delta = event.angleDelta.x !== 0 ? event.angleDelta.x : event.angleDelta.y
+                                            const maxX = Math.max(0, exprRow.width - exprFlick.width)
+                                            exprFlick.contentX = Math.max(0, Math.min(maxX, exprFlick.contentX - delta * 0.6))
+                                            event.accepted = true
+                                        }
                                     }
 
-                                    // Subida contínua do resultado da linha inferior para o lugar da conta
-                                    ParallelAnimation {
-                                        id: commitRiseAnim
-                                        NumberAnimation { target: exprRow; property: "riseY"; from: 28; to: 0; duration: 240; easing.type: Easing.OutCubic }
-                                        NumberAnimation { target: exprRow; property: "scale"; from: 0.62; to: 1.0; duration: 240; easing.type: Easing.OutCubic }
-                                        NumberAnimation { target: exprRow; property: "opacity"; from: 0.75; to: 1.0; duration: 160 }
-                                    }
+                                    Row {
+                                        id: exprRow
+                                        height: parent.height
+                                        x: Math.max(0, exprFlick.width - width)
+                                        transformOrigin: Item.Right
 
-                                    Repeater {
-                                        model: exprModel
-                                        delegate: Text {
-                                            id: charText
-                                            height: exprRow.height
-                                            verticalAlignment: Text.AlignVCenter
-                                            text: model.ch
-                                            color: CalcEngine.hasError ? Theme.error : Theme.fgSurface
-                                            font.family: Theme.fontSans
-                                            font.pixelSize: win.displayFontSize
-                                            font.weight: Font.Bold
+                                        property real riseY: 0
+                                        transform: Translate { y: exprRow.riseY }
 
-                                            property real slideY: 0
-                                            transform: Translate { y: charText.slideY }
+                                        onWidthChanged: {
+                                            const maxX = Math.max(0, width - exprFlick.width)
+                                            if (win._stickToEnd) exprFlick.contentX = maxX
+                                            else if (exprFlick.contentX > maxX) exprFlick.contentX = maxX
+                                        }
 
-                                            Behavior on color { ColorAnimation { duration: 150 } }
-                                            Behavior on font.pixelSize { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+                                        // Pulso padrão ao colar do histórico
+                                        ParallelAnimation {
+                                            id: displayPulse
+                                            NumberAnimation { target: exprRow; property: "opacity"; from: 0.35; to: 1.0; duration: 170 }
+                                            NumberAnimation { target: exprRow; property: "scale"; from: 0.93; to: 1.0; duration: 190; easing.type: Easing.OutBack }
+                                        }
 
-                                            Component.onCompleted: {
-                                                if (model.animateIn) {
-                                                    popInAnim.start()
+                                        // Subida contínua do resultado da linha inferior para o lugar da conta
+                                        ParallelAnimation {
+                                            id: commitRiseAnim
+                                            NumberAnimation { target: exprRow; property: "riseY"; from: 28; to: 0; duration: 240; easing.type: Easing.OutCubic }
+                                            NumberAnimation { target: exprRow; property: "scale"; from: 0.62; to: 1.0; duration: 240; easing.type: Easing.OutCubic }
+                                            NumberAnimation { target: exprRow; property: "opacity"; from: 0.75; to: 1.0; duration: 160 }
+                                        }
+
+                                        Repeater {
+                                            model: exprModel
+                                            delegate: Text {
+                                                id: charText
+                                                height: exprRow.height
+                                                verticalAlignment: Text.AlignVCenter
+                                                text: model.ch
+                                                color: CalcEngine.hasError ? Theme.error : Theme.fgSurface
+                                                font.family: Theme.fontSans
+                                                font.pixelSize: win.displayFontSize
+                                                font.weight: Font.Bold
+
+                                                property real slideY: 0
+                                                transform: Translate { y: charText.slideY }
+
+                                                Behavior on color { ColorAnimation { duration: 150 } }
+                                                Behavior on font.pixelSize { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+
+                                                Component.onCompleted: {
+                                                    if (model.animateIn) {
+                                                        popInAnim.start()
+                                                    }
                                                 }
-                                            }
 
-                                            ParallelAnimation {
-                                                id: popInAnim
-                                                NumberAnimation {
-                                                    target: charText
-                                                    property: "opacity"
-                                                    from: 0.0
-                                                    to: 1.0
-                                                    duration: 140
-                                                }
-                                                NumberAnimation {
-                                                    target: charText
-                                                    property: "scale"
-                                                    from: 0.45
-                                                    to: 1.0
-                                                    duration: 180
-                                                    easing.type: Easing.OutBack
-                                                }
-                                                NumberAnimation {
-                                                    target: charText
-                                                    property: "slideY"
-                                                    from: 10
-                                                    to: 0
-                                                    duration: 160
-                                                    easing.type: Easing.OutCubic
+                                                ParallelAnimation {
+                                                    id: popInAnim
+                                                    NumberAnimation {
+                                                        target: charText
+                                                        property: "opacity"
+                                                        from: 0.0
+                                                        to: 1.0
+                                                        duration: 140
+                                                    }
+                                                    NumberAnimation {
+                                                        target: charText
+                                                        property: "scale"
+                                                        from: 0.45
+                                                        to: 1.0
+                                                        duration: 180
+                                                        easing.type: Easing.OutBack
+                                                    }
+                                                    NumberAnimation {
+                                                        target: charText
+                                                        property: "slideY"
+                                                        from: 10
+                                                        to: 0
+                                                        duration: 160
+                                                        easing.type: Easing.OutCubic
+                                                    }
                                                 }
                                             }
                                         }
                                     }
                                 }
-                            }
 
-                            Repeater {
-                                model: [
-                                    { isLeft: true,  glyph: "‹", delta: -120 },
-                                    { isLeft: false, glyph: "›", delta: 120 }
-                                ]
-                                delegate: Rectangle {
-                                    anchors.left: modelData.isLeft ? parent.left : undefined
-                                    anchors.right: modelData.isLeft ? undefined : parent.right
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: 22
-                                    height: 26
-                                    radius: 13
-                                    visible: opacity > 0.01
-                                    opacity: (modelData.isLeft ? exprContainer.hasLeftOverflow : exprContainer.hasRightOverflow) ? 1.0 : 0.0
-                                    color: panMouse.containsMouse
-                                        ? Theme.alpha(Theme.secondaryContainer, 0.92)
-                                        : Theme.alpha(Theme.surfaceContainerHighest, 0.86)
-                                    border.width: 1
-                                    border.color: Theme.alpha(Theme.fgSurface, 0.10)
+                                Repeater {
+                                    model: [
+                                        { isLeft: true,  glyph: "‹", delta: -120 },
+                                        { isLeft: false, glyph: "›", delta: 120 }
+                                    ]
+                                    delegate: Rectangle {
+                                        anchors.left: modelData.isLeft ? parent.left : undefined
+                                        anchors.right: modelData.isLeft ? undefined : parent.right
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: 22
+                                        height: 26
+                                        radius: 13
+                                        visible: opacity > 0.01
+                                        opacity: (modelData.isLeft ? exprContainer.hasLeftOverflow : exprContainer.hasRightOverflow) ? 1.0 : 0.0
+                                        color: panMouse.containsMouse
+                                            ? Theme.alpha(Theme.secondaryContainer, 0.92)
+                                            : Theme.alpha(Theme.surfaceContainerHighest, 0.86)
+                                        border.width: 1
+                                        border.color: Theme.alpha(Theme.fgSurface, 0.10)
 
-                                    Behavior on opacity { NumberAnimation { duration: 120 } }
-                                    Behavior on color { ColorAnimation { duration: 110 } }
+                                        Behavior on opacity { NumberAnimation { duration: 120 } }
+                                        Behavior on color { ColorAnimation { duration: 110 } }
 
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: modelData.glyph
-                                        color: Theme.fgSurface
-                                        font.family: Theme.fontSans
-                                        font.pixelSize: 15
-                                        font.weight: Font.Bold
-                                    }
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: modelData.glyph
+                                            color: Theme.fgSurface
+                                            font.family: Theme.fontSans
+                                            font.pixelSize: 15
+                                            font.weight: Font.Bold
+                                        }
 
-                                    MouseArea {
-                                        id: panMouse
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: exprFlick.panBy(modelData.delta)
+                                        MouseArea {
+                                            id: panMouse
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: exprFlick.panBy(modelData.delta)
+                                        }
                                     }
                                 }
                             }
-                        }
 
-                        // Linha Secundária: Prévia discreta abaixo da expressão
-                        Item {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 26
+                            // Linha Secundária: Prévia discreta abaixo da expressão
+                            Item {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 24
 
-                            Text {
-                                id: previewText
-                                anchors.right: parent.right
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: parent.width
-                                horizontalAlignment: Text.AlignRight
-                                elide: Text.ElideLeft
-                                text: win.showLivePreview ? ("= " + CalcEngine.preview) : ""
-                                color: Theme.primary
-                                font.family: Theme.fontSans
-                                font.pixelSize: 20
-                                font.weight: Font.DemiBold
-                                opacity: win.showLivePreview ? 1.0 : 0.0
-                                transformOrigin: Item.Right
+                                Text {
+                                    id: previewText
+                                    anchors.right: parent.right
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: parent.width
+                                    horizontalAlignment: Text.AlignRight
+                                    elide: Text.ElideLeft
+                                    text: win.showLivePreview ? ("= " + CalcEngine.preview) : ""
+                                    color: Theme.primary
+                                    font.family: Theme.fontSans
+                                    font.pixelSize: 19
+                                    font.weight: Font.DemiBold
+                                    opacity: win.showLivePreview ? 1.0 : 0.0
+                                    transformOrigin: Item.Right
 
-                                ParallelAnimation {
-                                    id: previewPulse
-                                    NumberAnimation { target: previewText; property: "scale"; from: 0.96; to: 1.0; duration: 140; easing.type: Easing.OutCubic }
+                                    ParallelAnimation {
+                                        id: previewPulse
+                                        NumberAnimation { target: previewText; property: "scale"; from: 0.96; to: 1.0; duration: 140; easing.type: Easing.OutCubic }
+                                    }
                                 }
                             }
                         }
                     }
-                }
 
-                // Painel Científico
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 122
-                    radius: 18
-                    color: Theme.alpha(Theme.surfaceContainerLow, 0.38)
-                    border.width: 1
-                    border.color: Theme.alpha(Theme.fgSurface, 0.05)
-
+                    // Funções Científicas (camada secundária calma, sem moldura externa)
                     GridLayout {
-                        anchors.fill: parent
-                        anchors.margins: 6
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 110
                         columns: 4
-                        rowSpacing: 5
+                        rowSpacing: 6
                         columnSpacing: 6
 
                         Repeater {
@@ -611,595 +684,630 @@ FloatingWindow {
                                 label: modelData.l
                                 flashToken: modelData.v
                                 fontSize: 13
-                                isPill: true
-                                bgColor: Theme.alpha(Theme.surfaceContainerHigh, 0.44)
-                                fgColor: Theme.fgSurface
-                                borderColor: Theme.alpha(Theme.fgSurface, 0.07)
+                                isPill: false
+                                baseRadius: 12
+                                bgColor: Theme.alpha(Theme.surfaceContainer, 0.58)
+                                fgColor: Theme.fgSurfaceVariant
+                                borderColor: Theme.alpha(Theme.fgSurface, 0.05)
                                 onTriggered: CalcEngine.append(modelData.v)
                             }
                         }
                     }
-                }
 
-                // Teclado Principal
-                GridLayout {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.minimumHeight: 280
-                    columns: 4
-                    rowSpacing: 8
-                    columnSpacing: 8
-
-                    Repeater {
-                        model: [
-                            { l: "C", v: "C", t: "act" }, { l: "⌫", v: "⌫", t: "act" }, { l: "%", v: "%", t: "act" }, { l: "÷", v: "÷", t: "op" },
-                            { l: "7", v: "7", t: "dig" }, { l: "8", v: "8", t: "dig" }, { l: "9", v: "9", t: "dig" }, { l: "×", v: "×", t: "op" },
-                            { l: "4", v: "4", t: "dig" }, { l: "5", v: "5", t: "dig" }, { l: "6", v: "6", t: "dig" }, { l: "−", v: "−", t: "op" },
-                            { l: "1", v: "1", t: "dig" }, { l: "2", v: "2", t: "dig" }, { l: "3", v: "3", t: "dig" }, { l: "+", v: "+", t: "op" },
-                            { l: "0", v: "0", t: "dig", span: 2 }, { l: ".", v: ".", t: "dig" }, { l: "=", v: "=", t: "eq" }
-                        ]
-                        delegate: CalcButton {
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            Layout.columnSpan: modelData.span || 1
-                            label: modelData.l
-                            flashToken: modelData.v
-                            fontFamily: modelData.v === "⌫" ? Theme.fontMono : Theme.fontSans
-                            fontSize: modelData.t === "op" || modelData.t === "eq" ? 22 : 18
-                            fontWeight: modelData.t === "eq" ? Font.Bold : Font.Medium
-                            isPill: modelData.t === "dig" || modelData.t === "act"
-                            baseRadius: 20
-                            bgColor: modelData.l === "C" ? Theme.alpha(Theme.error, 0.22)
-                                   : modelData.t === "act" ? Theme.alpha(Theme.secondaryContainer, 0.48)
-                                   : modelData.t === "op"  ? Theme.alpha(Theme.secondaryContainer, 0.72)
-                                   : modelData.t === "eq"  ? Theme.primary
-                                   : Theme.alpha(Theme.surfaceContainerHighest, 0.54)
-                            borderColor: modelData.l === "C" ? Theme.alpha(Theme.error, 0.18)
-                                       : modelData.t === "eq" ? "transparent"
-                                       : modelData.t === "op" ? Theme.alpha(Theme.fgSurface, 0.08)
-                                       : Theme.alpha(Theme.fgSurface, 0.07)
-                            fgColor: modelData.l === "C" ? Theme.error
-                                   : modelData.t === "act" ? Theme.fgSecondaryContainer
-                                   : modelData.t === "op"  ? Theme.fgSecondaryContainer
-                                   : modelData.t === "eq"  ? Theme.fgPrimary
-                                   : Theme.fgSurface
-                            trailColor: modelData.l === "C" ? Theme.error
-                                      : modelData.t === "eq" ? Theme.fgPrimary
-                                      : Theme.primary
-                            onTriggered: {
-                                if (modelData.v === "C") CalcEngine.clear()
-                                else if (modelData.v === "⌫") CalcEngine.backspace()
-                                else if (modelData.v === "=") CalcEngine.commit()
-                                else CalcEngine.append(modelData.v)
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Gaveta Lateral de Histórico
-            Rectangle {
-                id: historyPane
-                property bool settingsOpen: false
-
-                Layout.fillHeight: true
-                Layout.minimumWidth: 220
-                Layout.preferredWidth: 232
-                radius: 20
-                color: Theme.alpha(Theme.surfaceContainerLow, 0.42)
-                border.width: 1
-                border.color: Theme.alpha(Theme.fgSurface, 0.06)
-
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.margins: 12
-                    spacing: 8
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 5
-
-                        Text {
-                            text: "Histórico"
-                            color: Theme.fgSurface
-                            font.family: Theme.fontSans
-                            font.pixelSize: 14
-                            font.weight: Font.Bold
-                            font.letterSpacing: -0.2
-                        }
-
-                        Rectangle {
-                            visible: CalcEngine.history.length > 0
-                            implicitWidth: countTxt.implicitWidth + 10
-                            implicitHeight: 20
-                            radius: 10
-                            color: Theme.alpha(Theme.secondaryContainer, 0.65)
-
-                            Text {
-                                id: countTxt
-                                anchors.centerIn: parent
-                                text: CalcEngine.history.length
-                                color: Theme.fgSecondaryContainer
-                                font.family: Theme.fontMono
-                                font.pixelSize: 11
-                                font.weight: Font.DemiBold
-                            }
-                        }
-
-                        CalcButton {
-                            implicitWidth: 24
-                            implicitHeight: 24
-                            label: "\uf013"
-                            fontFamily: Theme.fontMono
-                            fontSize: 12
-                            isPill: true
-                            rotation: historyPane.settingsOpen ? 60 : 0
-                            bgColor: historyPane.settingsOpen
-                                ? Theme.alpha(Theme.primary, 0.22)
-                                : Theme.alpha(Theme.surfaceContainerHighest, 0.55)
-                            fgColor: historyPane.settingsOpen ? Theme.primary : Theme.fgSurfaceVariant
-                            trailColor: Theme.primary
-                            borderColor: historyPane.settingsOpen
-                                ? Theme.alpha(Theme.primary, 0.32)
-                                : Theme.alpha(Theme.fgSurface, 0.08)
-                            onTriggered: historyPane.settingsOpen = !historyPane.settingsOpen
-
-                            Behavior on rotation {
-                                NumberAnimation { duration: 240; easing.type: Easing.OutBack }
-                            }
-                        }
-
-                        Item { Layout.fillWidth: true }
-
-                        CalcButton {
-                            visible: CalcEngine.history.length > 0
-                            implicitWidth: 54
-                            implicitHeight: 24
-                            label: "Limpar"
-                            fontSize: 11
-                            fontWeight: Font.DemiBold
-                            isPill: true
-                            bgColor: Theme.alpha(Theme.error, 0.16)
-                            fgColor: Theme.error
-                            trailColor: Theme.error
-                            borderColor: Theme.alpha(Theme.error, 0.18)
-                            onTriggered: {
-                                if (!win.clearingHistory && CalcEngine.history.length > 0) {
-                                    win.clearingHistory = true
-                                    historyClearAnim.restart()
-                                }
-                            }
-                        }
-                    }
-
-                    // Gaveta expansível com Slider M3E (limite 1..100)
-                    Item {
-                        id: settingsDrawer
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: historyPane.settingsOpen ? 66 : 0
-                        clip: true
-                        opacity: historyPane.settingsOpen ? 1.0 : 0.0
-                        visible: Layout.preferredHeight > 0.5
-
-                        Behavior on Layout.preferredHeight {
-                            NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
-                        }
-                        Behavior on opacity {
-                            NumberAnimation { duration: 170; easing.type: Easing.OutQuad }
-                        }
-
-                        Rectangle {
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.top: parent.top
-                            height: 62
-                            radius: 14
-                            color: Theme.alpha(Theme.surfaceContainerHigh, 0.46)
-                            border.width: 1
-                            border.color: Theme.alpha(Theme.primary, 0.16)
-
-                            ColumnLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: 10
-                                anchors.rightMargin: 10
-                                anchors.topMargin: 7
-                                anchors.bottomMargin: 7
-                                spacing: 4
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-
-                                    Text {
-                                        text: "Limite salvo"
-                                        color: Theme.fgSurfaceVariant
-                                        font.family: Theme.fontSans
-                                        font.pixelSize: 11
-                                        font.weight: Font.Medium
-                                    }
-
-                                    Item { Layout.fillWidth: true }
-
-                                    Rectangle {
-                                        implicitWidth: limitBadgeTxt.implicitWidth + 12
-                                        implicitHeight: 19
-                                        radius: 9.5
-                                        scale: sliderMouse.pressed ? 1.08 : 1.0
-                                        color: sliderMouse.pressed
-                                            ? Theme.primary
-                                            : Theme.alpha(Theme.primaryContainer, 0.55)
-
-                                        Behavior on scale {
-                                            SpringAnimation { spring: 5.5; damping: 0.32 }
-                                        }
-                                        Behavior on color {
-                                            ColorAnimation { duration: 130 }
-                                        }
-
-                                        Text {
-                                            id: limitBadgeTxt
-                                            anchors.centerIn: parent
-                                            text: Math.round(limitSlider.draftValue)
-                                            color: sliderMouse.pressed ? Theme.fgPrimary : Theme.fgPrimaryContainer
-                                            font.family: Theme.fontMono
-                                            font.pixelSize: 11
-                                            font.weight: Font.Bold
-                                        }
-                                    }
-                                }
-
-                                // Slider Dinâmico Material 3 Expressive (M3E)
-                                Item {
-                                    id: limitSlider
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: 24
-
-                                    property real draftValue: CalcEngine.historyLimit
-                                    readonly property real ratio: Math.max(0, Math.min(1, (draftValue - 1) / 99.0))
-                                    readonly property real handleW: sliderMouse.pressed ? 3 : 4
-                                    readonly property real handleH: sliderMouse.pressed ? 22 : 18
-                                    readonly property real gap: 4
-                                    readonly property real handleX: (handleW / 2) + ratio * Math.max(0, width - handleW)
-
-                                    function updateFromX(mx) {
-                                        const usable = Math.max(1, limitSlider.width - limitSlider.handleW)
-                                        const norm = Math.max(0, Math.min(1, (mx - limitSlider.handleW / 2) / usable))
-                                        limitSlider.draftValue = Math.round(1 + norm * 99)
-                                    }
-
-                                    Connections {
-                                        target: CalcEngine
-                                        function onHistoryLimitChanged() {
-                                            if (!sliderMouse.pressed) limitSlider.draftValue = CalcEngine.historyLimit
-                                        }
-                                    }
-
-                                    // Trilha ativa (esquerda)
-                                    Rectangle {
-                                        anchors.left: parent.left
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        height: 10
-                                        radius: 5
-                                        width: Math.max(0, limitSlider.handleX - limitSlider.handleW / 2 - limitSlider.gap)
-                                        visible: width > 1
-                                        color: Theme.primary
-                                    }
-
-                                    // Trilha inativa (direita) com ponto indicador M3E
-                                    Rectangle {
-                                        id: inactiveTrack
-                                        x: limitSlider.handleX + limitSlider.handleW / 2 + limitSlider.gap
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        height: 10
-                                        radius: 5
-                                        width: Math.max(0, limitSlider.width - x)
-                                        visible: width > 1
-                                        color: Theme.alpha(Theme.secondaryContainer, 0.72)
-
-                                        Rectangle {
-                                            anchors.right: parent.right
-                                            anchors.rightMargin: 3
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            width: 4
-                                            height: 4
-                                            radius: 2
-                                            color: Theme.primary
-                                            visible: inactiveTrack.width > 12
-                                        }
-                                    }
-
-                                    // Pino vertical M3E
-                                    Rectangle {
-                                        x: limitSlider.handleX - width / 2
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        width: limitSlider.handleW
-                                        height: limitSlider.handleH
-                                        radius: width / 2
-                                        color: Theme.primary
-
-                                        Behavior on width { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                                        Behavior on height { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
-                                    }
-
-                                    MouseArea {
-                                        id: sliderMouse
-                                        anchors.fill: parent
-                                        anchors.topMargin: -4
-                                        anchors.bottomMargin: -4
-                                        hoverEnabled: true
-                                        preventStealing: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onPressed: (mouse) => limitSlider.updateFromX(mouse.x)
-                                        onPositionChanged: (mouse) => {
-                                            if (pressed) limitSlider.updateFromX(mouse.x)
-                                        }
-                                        onReleased: CalcEngine.setHistoryLimit(limitSlider.draftValue)
-                                    }
-
-                                    WheelHandler {
-                                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                                        onWheel: (event) => {
-                                            const step = (event.modifiers & Qt.ShiftModifier) ? 5 : 1
-                                            const delta = event.angleDelta.y > 0 ? step : -step
-                                            const next = Math.max(1, Math.min(100, Math.round(limitSlider.draftValue) + delta))
-                                            limitSlider.draftValue = next
-                                            CalcEngine.setHistoryLimit(next)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    Item {
+                    // Teclado Principal
+                    GridLayout {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        clip: true
+                        Layout.minimumHeight: 280
+                        columns: 4
+                        rowSpacing: 8
+                        columnSpacing: 8
 
-                        Column {
-                            anchors.centerIn: parent
-                            spacing: 3
-                            opacity: (CalcEngine.history.length === 0 && !win.clearingHistory) ? 1.0 : 0.0
-                            scale: opacity > 0.5 ? 1.0 : 0.94
+                        Repeater {
+                            model: [
+                                { l: "C", v: "C", t: "act" }, { l: "⌫", v: "⌫", t: "act" }, { l: "%", v: "%", t: "act" }, { l: "÷", v: "÷", t: "op" },
+                                { l: "7", v: "7", t: "dig" }, { l: "8", v: "8", t: "dig" }, { l: "9", v: "9", t: "dig" }, { l: "×", v: "×", t: "op" },
+                                { l: "4", v: "4", t: "dig" }, { l: "5", v: "5", t: "dig" }, { l: "6", v: "6", t: "dig" }, { l: "−", v: "−", t: "op" },
+                                { l: "1", v: "1", t: "dig" }, { l: "2", v: "2", t: "dig" }, { l: "3", v: "3", t: "dig" }, { l: "+", v: "+", t: "op" },
+                                { l: "0", v: "0", t: "dig", span: 2 }, { l: ".", v: ".", t: "dig" }, { l: "=", v: "=", t: "eq" }
+                            ]
+                            delegate: CalcButton {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                Layout.columnSpan: modelData.span || 1
+                                label: modelData.l
+                                flashToken: modelData.v
+                                fontFamily: modelData.v === "⌫" ? Theme.fontMono : Theme.fontSans
+                                fontSize: modelData.t === "op" || modelData.t === "eq" ? 22 : 18
+                                fontWeight: modelData.t === "eq" ? Font.Bold : Font.Medium
+                                isPill: modelData.t === "dig" || modelData.t === "act"
+                                baseRadius: 20
+                                bgColor: modelData.l === "C" ? Theme.alpha(Theme.tertiaryContainer, 0.78)
+                                       : modelData.t === "act" ? Theme.alpha(Theme.secondaryContainer, 0.52)
+                                       : modelData.t === "op"  ? Theme.alpha(Theme.secondaryContainer, 0.74)
+                                       : modelData.t === "eq"  ? Theme.primary
+                                       : Theme.alpha(Theme.surfaceContainerHighest, 0.60)
+                                borderColor: modelData.l === "C" ? Theme.alpha(Theme.tertiary, 0.28)
+                                           : modelData.t === "eq" ? "transparent"
+                                           : modelData.t === "op" ? Theme.alpha(Theme.fgSurface, 0.08)
+                                           : Theme.alpha(Theme.fgSurface, 0.07)
+                                fgColor: modelData.l === "C" ? Theme.fgTertiaryContainer
+                                       : modelData.t === "act" ? Theme.fgSecondaryContainer
+                                       : modelData.t === "op"  ? Theme.fgSecondaryContainer
+                                       : modelData.t === "eq"  ? Theme.fgPrimary
+                                       : Theme.fgSurface
+                                trailColor: modelData.l === "C" ? Theme.tertiary
+                                          : modelData.t === "eq" ? Theme.fgPrimary
+                                          : Theme.primary
+                                onTriggered: {
+                                    if (modelData.v === "C") CalcEngine.clear()
+                                    else if (modelData.v === "⌫") CalcEngine.backspace()
+                                    else if (modelData.v === "=") CalcEngine.commit()
+                                    else CalcEngine.append(modelData.v)
+                                }
+                            }
+                        }
+                    }
+                }
 
-                            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutQuad } }
-                            Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                // Painel de Apoio: Histórico em Lista Segmentada M3E
+                Rectangle {
+                    id: historyPane
+                    property bool settingsOpen: false
+
+                    Layout.fillHeight: true
+                    Layout.minimumWidth: 220
+                    Layout.preferredWidth: 232
+                    radius: 20
+                    color: Theme.alpha(Theme.surfaceContainerLow, Theme.isHyprland ? 0.56 : 0.72)
+                    border.width: 1
+                    border.color: Theme.alpha(Theme.fgSurface, 0.06)
+
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: 12
+                        spacing: 8
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 5
 
                             Text {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                text: "Sem cálculos ainda"
-                                color: Theme.fgSurfaceVariant
+                                text: "Histórico"
+                                color: Theme.fgSurface
                                 font.family: Theme.fontSans
-                                font.pixelSize: 13
-                                font.weight: Font.Medium
+                                font.pixelSize: 14
+                                font.weight: Font.Bold
+                                font.letterSpacing: -0.2
                             }
 
-                            Text {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                text: "Pressione = para salvar"
-                                color: Theme.alpha(Theme.fgSurfaceVariant, 0.58)
-                                font.family: Theme.fontSans
-                                font.pixelSize: 11
+                            Rectangle {
+                                visible: CalcEngine.history.length > 0
+                                implicitWidth: countTxt.implicitWidth + 10
+                                implicitHeight: 22
+                                radius: 11
+                                color: Theme.alpha(Theme.secondaryContainer, 0.70)
+
+                                Text {
+                                    id: countTxt
+                                    anchors.centerIn: parent
+                                    text: CalcEngine.history.length
+                                    color: Theme.fgSecondaryContainer
+                                    font.family: Theme.fontMono
+                                    font.pixelSize: 11
+                                    font.weight: Font.DemiBold
+                                }
+                            }
+
+                            CalcButton {
+                                implicitWidth: 28
+                                implicitHeight: 28
+                                label: Theme.hasNerdFont ? "\uf013" : "⚙"
+                                fontFamily: Theme.hasNerdFont ? Theme.fontMono : Theme.fontSans
+                                fontSize: 13
+                                isPill: true
+                                rotation: historyPane.settingsOpen ? 60 : 0
+                                bgColor: historyPane.settingsOpen
+                                    ? Theme.alpha(Theme.primary, 0.24)
+                                    : Theme.alpha(Theme.surfaceContainerHighest, 0.58)
+                                fgColor: historyPane.settingsOpen ? Theme.primary : Theme.fgSurfaceVariant
+                                trailColor: Theme.primary
+                                borderColor: historyPane.settingsOpen
+                                    ? Theme.alpha(Theme.primary, 0.34)
+                                    : Theme.alpha(Theme.fgSurface, 0.08)
+                                onTriggered: historyPane.settingsOpen = !historyPane.settingsOpen
+
+                                Behavior on rotation {
+                                    NumberAnimation { duration: 240; easing.type: Easing.OutBack }
+                                }
+                            }
+
+                            Item { Layout.fillWidth: true }
+
+                            CalcButton {
+                                visible: CalcEngine.history.length > 0
+                                implicitWidth: 58
+                                implicitHeight: 28
+                                label: "Limpar"
+                                fontSize: 11
+                                fontWeight: Font.DemiBold
+                                isPill: true
+                                bgColor: Theme.alpha(Theme.error, 0.18)
+                                fgColor: Theme.error
+                                trailColor: Theme.error
+                                borderColor: Theme.alpha(Theme.error, 0.22)
+                                onTriggered: {
+                                    if (!win.clearingHistory && CalcEngine.history.length > 0) {
+                                        win.clearingHistory = true
+                                        historyClearAnim.restart()
+                                    }
+                                }
                             }
                         }
 
-                        ListView {
-                            id: historyList
-                            anchors.fill: parent
-                            visible: CalcEngine.history.length > 0 || win.clearingHistory
-                            spacing: 0
+                        // Gaveta expansível com Slider M3E (limite 1..100)
+                        Item {
+                            id: settingsDrawer
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: historyPane.settingsOpen ? 66 : 0
                             clip: true
-                            model: CalcEngine.history
+                            opacity: historyPane.settingsOpen ? 1.0 : 0.0
+                            visible: Layout.preferredHeight > 0.5
 
-                            SequentialAnimation {
-                                id: historyClearAnim
-                                PauseAnimation { duration: Math.min(260, 165 + Math.min(CalcEngine.history.length, 7) * 14) }
-                                ScriptAction {
-                                    script: {
-                                        CalcEngine.clearHistory()
-                                        win.clearingHistory = false
-                                    }
-                                }
+                            Behavior on Layout.preferredHeight {
+                                NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
+                            }
+                            Behavior on opacity {
+                                NumberAnimation { duration: 170; easing.type: Easing.OutQuad }
                             }
 
-                            property bool animateNext: win._animateNewHistory
+                            Rectangle {
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                height: 62
+                                radius: 14
+                                color: Theme.alpha(Theme.surfaceContainerHigh, 0.60)
+                                border.width: 1
+                                border.color: Theme.alpha(Theme.primary, 0.18)
 
-                            delegate: Item {
-                                id: histWrap
-                                width: ListView.view.width
-                                height: 60
-                                clip: true
-                                property bool removing: false
+                                ColumnLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 10
+                                    anchors.rightMargin: 10
+                                    anchors.topMargin: 7
+                                    anchors.bottomMargin: 7
+                                    spacing: 4
 
-                                function tryEnter() {
-                                    if (historyList.animateNext && index === 0 && !itemEnterAnim.running) {
-                                        itemEnterAnim.start()
-                                    }
-                                }
-
-                                Component.onCompleted: {
-                                    if (win.clearingHistory) {
-                                        removing = true
-                                        height = 0
-                                        itemCard.opacity = 0.0
-                                        return
-                                    }
-                                    Qt.callLater(tryEnter)
-                                }
-
-                                Connections {
-                                    target: historyList
-                                    function onAnimateNextChanged() {
-                                        histWrap.tryEnter()
-                                    }
-                                }
-
-                                Connections {
-                                    target: win
-                                    function onClearingHistoryChanged() {
-                                        if (win.clearingHistory && !histWrap.removing) {
-                                            histWrap.removing = true
-                                            if (index <= 0) bulkExitAnim.start()
-                                            else clearDelayTimer.start()
-                                        }
-                                    }
-                                }
-
-                                Timer {
-                                    id: clearDelayTimer
-                                    interval: Math.min(Math.max(0, index), 7) * 14
-                                    onTriggered: bulkExitAnim.start()
-                                }
-
-                                ParallelAnimation {
-                                    id: bulkExitAnim
-                                    NumberAnimation { target: histWrap; property: "height"; to: 0; duration: 165; easing.type: Easing.OutCubic }
-                                    NumberAnimation { target: itemCard; property: "slideY"; from: 0; to: -20; duration: 165; easing.type: Easing.OutCubic }
-                                    NumberAnimation { target: itemCard; property: "scale"; from: 1.0; to: 0.90; duration: 165; easing.type: Easing.OutCubic }
-                                    NumberAnimation { target: itemCard; property: "opacity"; to: 0.0; duration: 130; easing.type: Easing.OutQuad }
-                                }
-
-                                ParallelAnimation {
-                                    id: itemEnterAnim
-                                    NumberAnimation { target: histWrap; property: "height"; from: 0; to: 60; duration: 280; easing.type: Easing.OutCubic }
-                                    NumberAnimation { target: itemCard; property: "opacity"; from: 0.0; to: 1.0; duration: 220; easing.type: Easing.OutQuad }
-                                    NumberAnimation { target: itemCard; property: "slideY"; from: -20; to: 0; duration: 280; easing.type: Easing.OutCubic }
-                                    NumberAnimation { target: itemCard; property: "scale"; from: 0.90; to: 1.0; duration: 280; easing.type: Easing.OutCubic }
-                                }
-
-                                ParallelAnimation {
-                                    id: removeItemAnim
-                                    onFinished: CalcEngine.removeHistoryItem(index)
-                                    NumberAnimation { target: histWrap; property: "height"; to: 0; duration: 180; easing.type: Easing.OutCubic }
-                                    NumberAnimation { target: itemCard; property: "slideY"; from: 0; to: -20; duration: 180; easing.type: Easing.OutCubic }
-                                    NumberAnimation { target: itemCard; property: "scale"; from: 1.0; to: 0.90; duration: 180; easing.type: Easing.OutCubic }
-                                    NumberAnimation { target: itemCard; property: "opacity"; to: 0.0; duration: 140; easing.type: Easing.OutQuad }
-                                }
-
-                                Rectangle {
-                                    id: itemCard
-                                    anchors.left: parent.left
-                                    anchors.right: parent.right
-                                    anchors.top: parent.top
-                                    height: 54
-                                    radius: 14
-                                    transformOrigin: Item.Top
-
-                                    property real slideY: 0
-                                    transform: Translate { y: itemCard.slideY }
-
-                                    readonly property bool itemHovered: !histWrap.removing
-                                        && (itemHover.hovered || itemMouse.containsMouse || delMouse.containsMouse)
-
-                                    color: itemHovered
-                                        ? Theme.alpha(Theme.surfaceContainerHighest, 0.60)
-                                        : Theme.alpha(Theme.surfaceContainerHigh, 0.42)
-                                    border.width: 1
-                                    border.color: itemHovered
-                                        ? Theme.alpha(Theme.fgSurface, 0.14)
-                                        : Theme.alpha(Theme.fgSurface, 0.06)
-
-                                    Behavior on color { ColorAnimation { duration: 130 } }
-                                    Behavior on border.color { ColorAnimation { duration: 130 } }
-
-                                    HoverHandler { id: itemHover }
-
-                                    ColumnLayout {
-                                        anchors.fill: parent
-                                        anchors.leftMargin: (itemCard.itemHovered || histWrap.removing) ? 40 : 12
-                                        anchors.rightMargin: 12
-                                        anchors.topMargin: 6
-                                        anchors.bottomMargin: 6
-                                        spacing: 2
-
-                                        Behavior on anchors.leftMargin { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+                                    RowLayout {
+                                        Layout.fillWidth: true
 
                                         Text {
-                                            Layout.fillWidth: true
-                                            horizontalAlignment: Text.AlignRight
-                                            elide: Text.ElideLeft
-                                            text: modelData.expr
-                                            color: Theme.alpha(Theme.fgSurfaceVariant, 0.88)
-                                            font.family: Theme.fontMono
+                                            text: "Limite salvo"
+                                            color: Theme.fgSurfaceVariant
+                                            font.family: Theme.fontSans
                                             font.pixelSize: 11
+                                            font.weight: Font.Medium
                                         }
 
-                                        RowLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 4
+                                        Item { Layout.fillWidth: true }
 
-                                            Item { Layout.fillWidth: true }
+                                        Rectangle {
+                                            implicitWidth: limitBadgeTxt.implicitWidth + 12
+                                            implicitHeight: 19
+                                            radius: 9.5
+                                            scale: sliderMouse.pressed ? 1.08 : 1.0
+                                            color: sliderMouse.pressed
+                                                ? Theme.primary
+                                                : Theme.alpha(Theme.primaryContainer, 0.58)
 
-                                            Text {
-                                                text: "="
-                                                color: Theme.alpha(Theme.primary, 0.68)
-                                                font.family: Theme.fontMono
-                                                font.pixelSize: 13
-                                                font.weight: Font.Medium
+                                            Behavior on scale {
+                                                SpringAnimation { spring: 5.5; damping: 0.32 }
+                                            }
+                                            Behavior on color {
+                                                ColorAnimation { duration: 130 }
                                             }
 
                                             Text {
-                                                Layout.maximumWidth: Math.max(40, itemCard.width - ((itemCard.itemHovered || histWrap.removing) ? 68 : 40))
-                                                elide: Text.ElideRight
-                                                text: modelData.result
-                                                color: Theme.primary
+                                                id: limitBadgeTxt
+                                                anchors.centerIn: parent
+                                                text: Math.round(limitSlider.draftValue)
+                                                color: sliderMouse.pressed ? Theme.fgPrimary : Theme.fgPrimaryContainer
                                                 font.family: Theme.fontMono
-                                                font.pixelSize: 15
+                                                font.pixelSize: 11
                                                 font.weight: Font.Bold
                                             }
                                         }
                                     }
 
-                                    MouseArea {
-                                        id: itemMouse
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            if (!histWrap.removing) CalcEngine.useHistoryItem(modelData.result)
+                                    // Slider Dinâmico Material 3 Expressive (M3E)
+                                    Item {
+                                        id: limitSlider
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: 24
+
+                                        property real draftValue: CalcEngine.historyLimit
+                                        readonly property real ratio: Math.max(0, Math.min(1, (draftValue - 1) / 99.0))
+                                        readonly property real handleW: sliderMouse.pressed ? 3 : 4
+                                        readonly property real handleH: sliderMouse.pressed ? 22 : 18
+                                        readonly property real gap: 4
+                                        readonly property real handleX: (handleW / 2) + ratio * Math.max(0, width - handleW)
+
+                                        function updateFromX(mx) {
+                                            const usable = Math.max(1, limitSlider.width - limitSlider.handleW)
+                                            const norm = Math.max(0, Math.min(1, (mx - limitSlider.handleW / 2) / usable))
+                                            limitSlider.draftValue = Math.round(1 + norm * 99)
                                         }
-                                    }
 
-                                    Rectangle {
-                                        id: delBtn
-                                        anchors.left: parent.left
-                                        anchors.leftMargin: 8
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        width: 26
-                                        height: 26
-                                        radius: 13
-                                        visible: opacity > 0.01
-                                        opacity: itemCard.itemHovered ? 1.0 : 0.0
-                                        scale: delMouse.pressed ? 0.88 : (delMouse.containsMouse ? 1.08 : (itemCard.itemHovered ? 1.0 : 0.75))
-                                        color: delMouse.containsMouse
-                                            ? Theme.alpha(Theme.error, 0.28)
-                                            : Theme.alpha(Theme.error, 0.14)
+                                        Connections {
+                                            target: CalcEngine
+                                            function onHistoryLimitChanged() {
+                                                if (!sliderMouse.pressed) limitSlider.draftValue = CalcEngine.historyLimit
+                                            }
+                                        }
 
-                                        Behavior on opacity { NumberAnimation { duration: 120 } }
-                                        Behavior on scale { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
-                                        Behavior on color { ColorAnimation { duration: 110 } }
+                                        // Trilha ativa (esquerda)
+                                        Rectangle {
+                                            anchors.left: parent.left
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            height: 10
+                                            radius: 5
+                                            width: Math.max(0, limitSlider.handleX - limitSlider.handleW / 2 - limitSlider.gap)
+                                            visible: width > 1
+                                            color: Theme.primary
+                                        }
 
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: "✕"
-                                            color: Theme.error
-                                            font.family: Theme.fontSans
-                                            font.pixelSize: 12
-                                            font.weight: Font.Bold
+                                        // Trilha inativa (direita) com ponto indicador M3E
+                                        Rectangle {
+                                            id: inactiveTrack
+                                            x: limitSlider.handleX + limitSlider.handleW / 2 + limitSlider.gap
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            height: 10
+                                            radius: 5
+                                            width: Math.max(0, limitSlider.width - x)
+                                            visible: width > 1
+                                            color: Theme.alpha(Theme.secondaryContainer, 0.72)
+
+                                            Rectangle {
+                                                anchors.right: parent.right
+                                                anchors.rightMargin: 3
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                width: 4
+                                                height: 4
+                                                radius: 2
+                                                color: Theme.primary
+                                                visible: inactiveTrack.width > 12
+                                            }
+                                        }
+
+                                        // Pino vertical M3E
+                                        Rectangle {
+                                            x: limitSlider.handleX - width / 2
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: limitSlider.handleW
+                                            height: limitSlider.handleH
+                                            radius: width / 2
+                                            color: Theme.primary
+
+                                            Behavior on width { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                                            Behavior on height { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
                                         }
 
                                         MouseArea {
-                                            id: delMouse
+                                            id: sliderMouse
+                                            anchors.fill: parent
+                                            anchors.topMargin: -4
+                                            anchors.bottomMargin: -4
+                                            hoverEnabled: true
+                                            preventStealing: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onPressed: (mouse) => limitSlider.updateFromX(mouse.x)
+                                            onPositionChanged: (mouse) => {
+                                                if (pressed) limitSlider.updateFromX(mouse.x)
+                                            }
+                                            onReleased: CalcEngine.setHistoryLimit(limitSlider.draftValue)
+                                        }
+
+                                        WheelHandler {
+                                            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                                            onWheel: (event) => {
+                                                const step = (event.modifiers & Qt.ShiftModifier) ? 5 : 1
+                                                const delta = event.angleDelta.y > 0 ? step : -step
+                                                const next = Math.max(1, Math.min(100, Math.round(limitSlider.draftValue) + delta))
+                                                limitSlider.draftValue = next
+                                                CalcEngine.setHistoryLimit(next)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Item {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            clip: true
+
+                            HoverHandler { id: historyAreaHover }
+
+                            Column {
+                                anchors.centerIn: parent
+                                spacing: 3
+                                opacity: (CalcEngine.history.length === 0 && !win.clearingHistory) ? 1.0 : 0.0
+                                scale: opacity > 0.5 ? 1.0 : 0.94
+
+                                Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutQuad } }
+                                Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+
+                                Text {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    text: "Sem cálculos ainda"
+                                    color: Theme.fgSurfaceVariant
+                                    font.family: Theme.fontSans
+                                    font.pixelSize: 13
+                                    font.weight: Font.Medium
+                                }
+
+                                Text {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    text: "Pressione = para salvar"
+                                    color: Theme.alpha(Theme.fgSurfaceVariant, 0.72)
+                                    font.family: Theme.fontSans
+                                    font.pixelSize: 11
+                                }
+                            }
+
+                            ListView {
+                                id: historyList
+                                anchors.fill: parent
+                                visible: CalcEngine.history.length > 0 || win.clearingHistory
+                                spacing: 0
+                                clip: true
+                                model: CalcEngine.history
+
+                                SequentialAnimation {
+                                    id: historyClearAnim
+                                    PauseAnimation { duration: Math.min(260, 165 + Math.min(CalcEngine.history.length, 7) * 14) }
+                                    ScriptAction {
+                                        script: {
+                                            CalcEngine.clearHistory()
+                                            win.clearingHistory = false
+                                        }
+                                    }
+                                }
+
+                                property bool animateNext: win._animateNewHistory
+
+                                delegate: Item {
+                                    id: histWrap
+                                    width: ListView.view.width
+                                    height: 56
+                                    clip: true
+                                    property bool removing: false
+
+                                    function tryEnter() {
+                                        if (historyList.animateNext && index === 0 && !itemEnterAnim.running) {
+                                            itemEnterAnim.start()
+                                        }
+                                    }
+
+                                    Component.onCompleted: {
+                                        if (win.clearingHistory) {
+                                            removing = true
+                                            height = 0
+                                            itemCard.opacity = 0.0
+                                            return
+                                        }
+                                        Qt.callLater(tryEnter)
+                                    }
+
+                                    Connections {
+                                        target: historyList
+                                        function onAnimateNextChanged() {
+                                            histWrap.tryEnter()
+                                        }
+                                    }
+
+                                    Connections {
+                                        target: win
+                                        function onClearingHistoryChanged() {
+                                            if (win.clearingHistory && !histWrap.removing) {
+                                                histWrap.removing = true
+                                                if (index <= 0) bulkExitAnim.start()
+                                                else clearDelayTimer.start()
+                                            }
+                                        }
+                                    }
+
+                                    Timer {
+                                        id: clearDelayTimer
+                                        interval: Math.min(Math.max(0, index), 7) * 14
+                                        onTriggered: bulkExitAnim.start()
+                                    }
+
+                                    ParallelAnimation {
+                                        id: bulkExitAnim
+                                        NumberAnimation { target: histWrap; property: "height"; to: 0; duration: 165; easing.type: Easing.OutCubic }
+                                        NumberAnimation { target: itemCard; property: "slideY"; from: 0; to: -20; duration: 165; easing.type: Easing.OutCubic }
+                                        NumberAnimation { target: itemCard; property: "scale"; from: 1.0; to: 0.90; duration: 165; easing.type: Easing.OutCubic }
+                                        NumberAnimation { target: itemCard; property: "opacity"; to: 0.0; duration: 130; easing.type: Easing.OutQuad }
+                                    }
+
+                                    ParallelAnimation {
+                                        id: itemEnterAnim
+                                        NumberAnimation { target: histWrap; property: "height"; from: 0; to: 56; duration: 280; easing.type: Easing.OutCubic }
+                                        NumberAnimation { target: itemCard; property: "opacity"; from: 0.0; to: 1.0; duration: 220; easing.type: Easing.OutQuad }
+                                        NumberAnimation { target: itemCard; property: "slideY"; from: -20; to: 0; duration: 280; easing.type: Easing.OutCubic }
+                                        NumberAnimation { target: itemCard; property: "scale"; from: 0.90; to: 1.0; duration: 280; easing.type: Easing.OutCubic }
+                                    }
+
+                                    ParallelAnimation {
+                                        id: removeItemAnim
+                                        onFinished: CalcEngine.removeHistoryItem(index)
+                                        NumberAnimation { target: histWrap; property: "height"; to: 0; duration: 180; easing.type: Easing.OutCubic }
+                                        NumberAnimation { target: itemCard; property: "slideY"; from: 0; to: -20; duration: 180; easing.type: Easing.OutCubic }
+                                        NumberAnimation { target: itemCard; property: "scale"; from: 1.0; to: 0.90; duration: 180; easing.type: Easing.OutCubic }
+                                        NumberAnimation { target: itemCard; property: "opacity"; to: 0.0; duration: 140; easing.type: Easing.OutQuad }
+                                    }
+
+                                    Rectangle {
+                                        id: itemCard
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.top: parent.top
+                                        height: 54
+                                        transformOrigin: Item.Top
+
+                                        property real slideY: 0
+                                        transform: Translate { y: itemCard.slideY }
+
+                                        readonly property bool itemHovered: !histWrap.removing
+                                            && (itemHover.hovered || itemMouse.containsMouse || delMouse.containsMouse)
+                                        readonly property bool isFirst: index === 0
+                                        readonly property bool isLast: index === (historyList.count - 1)
+                                        readonly property real topR: itemHovered ? (isFirst ? 16 : 12) : (isFirst ? 16 : 4)
+                                        readonly property real botR: itemHovered ? (isLast ? 16 : 12) : (isLast ? 16 : 4)
+
+                                        topLeftRadius: topR
+                                        topRightRadius: topR
+                                        bottomLeftRadius: botR
+                                        bottomRightRadius: botR
+
+                                        color: itemHovered
+                                            ? Theme.alpha(Theme.surfaceContainerHighest, 0.76)
+                                            : Theme.alpha(Theme.surfaceContainerHigh, 0.58)
+
+                                        Behavior on color { ColorAnimation { duration: 130 } }
+                                        Behavior on topLeftRadius { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                                        Behavior on topRightRadius { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                                        Behavior on bottomLeftRadius { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                                        Behavior on bottomRightRadius { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+
+                                        HoverHandler { id: itemHover }
+
+                                        ColumnLayout {
+                                            anchors.fill: parent
+                                            anchors.leftMargin: (itemCard.itemHovered || histWrap.removing) ? 40 : 12
+                                            anchors.rightMargin: 12
+                                            anchors.topMargin: 6
+                                            anchors.bottomMargin: 6
+                                            spacing: 2
+
+                                            Behavior on anchors.leftMargin { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+
+                                            Text {
+                                                Layout.fillWidth: true
+                                                horizontalAlignment: Text.AlignRight
+                                                elide: Text.ElideLeft
+                                                text: modelData.expr
+                                                color: Theme.fgSurfaceVariant
+                                                font.family: Theme.fontMono
+                                                font.pixelSize: 11
+                                            }
+
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 4
+
+                                                Item { Layout.fillWidth: true }
+
+                                                Text {
+                                                    text: "="
+                                                    color: Theme.alpha(Theme.primary, 0.72)
+                                                    font.family: Theme.fontMono
+                                                    font.pixelSize: 13
+                                                    font.weight: Font.Medium
+                                                }
+
+                                                Text {
+                                                    Layout.maximumWidth: Math.max(40, itemCard.width - ((itemCard.itemHovered || histWrap.removing) ? 68 : 40))
+                                                    elide: Text.ElideRight
+                                                    text: modelData.result
+                                                    color: Theme.primary
+                                                    font.family: Theme.fontMono
+                                                    font.pixelSize: 15
+                                                    font.weight: Font.Bold
+                                                }
+                                            }
+                                        }
+
+                                        MouseArea {
+                                            id: itemMouse
                                             anchors.fill: parent
                                             hoverEnabled: true
                                             cursorShape: Qt.PointingHandCursor
                                             onClicked: {
-                                                if (!histWrap.removing) {
-                                                    histWrap.removing = true
-                                                    removeItemAnim.start()
+                                                if (!histWrap.removing) CalcEngine.useHistoryItem(modelData.result)
+                                            }
+                                        }
+
+                                        Rectangle {
+                                            id: delBtn
+                                            anchors.left: parent.left
+                                            anchors.leftMargin: 8
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: 26
+                                            height: 26
+                                            radius: 13
+                                            visible: opacity > 0.01
+                                            opacity: itemCard.itemHovered ? 1.0 : 0.0
+                                            scale: delMouse.pressed ? 0.88 : (delMouse.containsMouse ? 1.08 : (itemCard.itemHovered ? 1.0 : 0.75))
+                                            color: delMouse.containsMouse
+                                                ? Theme.alpha(Theme.error, 0.28)
+                                                : Theme.alpha(Theme.error, 0.16)
+
+                                            Behavior on opacity { NumberAnimation { duration: 120 } }
+                                            Behavior on scale { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+                                            Behavior on color { ColorAnimation { duration: 110 } }
+
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: "✕"
+                                                color: Theme.error
+                                                font.family: Theme.fontSans
+                                                font.pixelSize: 12
+                                                font.weight: Font.Bold
+                                            }
+
+                                            MouseArea {
+                                                id: delMouse
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: {
+                                                    if (!histWrap.removing) {
+                                                        histWrap.removing = true
+                                                        removeItemAnim.start()
+                                                    }
                                                 }
                                             }
                                         }
                                     }
+                                }
+                            }
+
+                            // Indicador de rolagem discreto no hover/scroll
+                            Rectangle {
+                                id: historyScrollTrack
+                                anchors.right: parent.right
+                                anchors.rightMargin: 2
+                                anchors.top: parent.top
+                                anchors.bottom: parent.bottom
+                                width: 3
+                                visible: historyList.visible && historyList.contentHeight > historyList.height + 2
+                                color: "transparent"
+
+                                readonly property bool showBar: historyAreaHover.hovered || historyList.moving
+
+                                Rectangle {
+                                    width: 3
+                                    radius: 1.5
+                                    y: Math.max(0, Math.min(parent.height - height, historyList.visibleArea.yPosition * parent.height))
+                                    height: Math.max(24, Math.min(parent.height, historyList.visibleArea.heightRatio * parent.height))
+                                    color: Theme.alpha(Theme.fgSurfaceVariant, 0.50)
+                                    opacity: historyScrollTrack.showBar ? 1.0 : 0.0
+
+                                    Behavior on opacity { NumberAnimation { duration: 160 } }
                                 }
                             }
                         }

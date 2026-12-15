@@ -1,7 +1,22 @@
-#!/usr/bin/env fish
-if hyprctl clients | grep -qx '[[:space:]]*title: Caelestia Calc'
-    pkill -9 -f "qs -p.*caelestia-calc"
-else
-    pkill -9 -f "qs -p.*caelestia-calc" 2>/dev/null
-    exec qs -p ~/.local/share/caelestia-calc $argv
-end
+#!/bin/sh
+APP_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/caelestia-calc"
+PID_FILE="${XDG_RUNTIME_DIR:-/tmp}/caelestia-calc.pid"
+
+QS_BIN="$(command -v qs || command -v quickshell)"
+if [ -z "$QS_BIN" ]; then
+    echo "Erro: quickshell (qs) não encontrado no PATH." >&2
+    exit 1
+fi
+
+if [ -f "$PID_FILE" ]; then
+    OLD_PID="$(cat "$PID_FILE" 2>/dev/null)"
+    if [ -n "$OLD_PID" ] && kill -0 "$OLD_PID" 2>/dev/null && grep -qa "caelestia-calc" "/proc/$OLD_PID/cmdline" 2>/dev/null; then
+        kill "$OLD_PID" 2>/dev/null
+        rm -f "$PID_FILE"
+        exit 0
+    fi
+    rm -f "$PID_FILE"
+fi
+
+echo "$$" > "$PID_FILE"
+exec "$QS_BIN" -p "$APP_DIR" "$@"

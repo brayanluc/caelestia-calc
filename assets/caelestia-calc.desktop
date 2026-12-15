@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Caelestia Calc
+GenericName=Calculadora
+Comment=Calculadora flutuante para Caelestia Shell
+Exec=@EXEC@
+Icon=@ICON@
+Terminal=false
+Categories=Utility;Calculator;
+Keywords=calculator;calculadora;calc;math;matematica;qalc;caelestia;
+StartupWMClass=Caelestia Calc
+StartupNotify=false
