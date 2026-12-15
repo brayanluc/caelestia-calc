@@ -38,16 +38,46 @@ Floating scientific calculator designed for **Caelestia Shell**, built with **Qu
 
 ## Installation
 
+### Quick Install (One-Liner — Any Linux / Wayland)
+
+Installs to `~/.local/` and cleans up the temporary clone automatically:
+
 ```sh
-git clone [https://github.com/brayanluc/caelestia-calc.git](https://github.com/brayanluc/caelestia-calc.git) ~/.local/share/caelestia-calc
-~/.local/share/caelestia-calc/install.sh
+git clone --depth 1 [https://github.com/brayanluc/caelestia-calc.git](https://github.com/brayanluc/caelestia-calc.git) /tmp/caelestia-calc && /tmp/caelestia-calc/install.sh && rm -rf /tmp/caelestia-calc
 ```
 
-The installer sets up:
-- **App:** `~/.local/share/caelestia-calc`
-- **Binary:** `~/.local/bin/caelestia-calc`
-- **SVG Icon:** `~/.local/share/icons/hicolor/scalable/apps/caelestia-calc.svg`
-- **Launcher Entry:** `~/.local/share/applications/caelestia-calc.desktop`
+### Arch / CachyOS — Pre-built Package (GitHub Releases)
+
+Download the `.pkg.tar.zst` file from the [Releases](https://github.com/brayanluc/caelestia-calc/releases/latest) page and install directly with `pacman`:
+
+```sh
+sudo pacman -U caelestia-calc-1.0.0-1-any.pkg.tar.zst
+```
+
+### Arch / CachyOS — Build from Source (`makepkg`)
+
+```sh
+git clone --depth 1 [https://github.com/brayanluc/caelestia-calc.git](https://github.com/brayanluc/caelestia-calc.git) /tmp/caelestia-calc
+cd /tmp/caelestia-calc/aur
+makepkg -si
+rm -rf /tmp/caelestia-calc
+```
+
+> **Note:** `aur/PKGBUILD` is ready to publish to the AUR once new account registration reopens.
+
+## Uninstall
+
+If installed via the quick install script:
+
+```sh
+git clone --depth 1 [https://github.com/brayanluc/caelestia-calc.git](https://github.com/brayanluc/caelestia-calc.git) /tmp/caelestia-calc && /tmp/caelestia-calc/uninstall.sh && rm -rf /tmp/caelestia-calc
+```
+
+If installed via `pacman` / `makepkg`:
+
+```sh
+sudo pacman -Rns caelestia-calc
+```
 
 ## Global Shortcut & Centering (Hyprland + Caelestia)
 

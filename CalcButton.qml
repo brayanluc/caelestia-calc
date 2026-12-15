@@ -119,8 +119,26 @@ Item {
             }
         }
 
+        Column {
+            anchors.centerIn: parent
+            spacing: 2.5
+            visible: btn.label === "="
+
+            Repeater {
+                model: 2
+                Rectangle {
+                    width: 12
+                    height: 2.5
+                    radius: 1.25
+                    color: btn.fgColor
+                    antialiasing: true
+                }
+            }
+        }
+
         Text {
             anchors.centerIn: parent
+            visible: btn.label !== "="
             text: btn.label
             color: btn.fgColor
             font.family: btn.fontFamily

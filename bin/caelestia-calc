@@ -1,10 +1,23 @@
 #!/bin/sh
-APP_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/caelestia-calc"
-PID_FILE="${XDG_RUNTIME_DIR:-/tmp}/caelestia-calc.pid"
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)"
+USER_APP_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/caelestia-calc"
+SYS_APP_DIR="/usr/share/caelestia-calc"
 
+if [ "$SCRIPT_DIR" = "/usr/bin" ] && [ -f "$SYS_APP_DIR/shell.qml" ]; then
+    APP_DIR="$SYS_APP_DIR"
+elif [ -f "$USER_APP_DIR/shell.qml" ]; then
+    APP_DIR="$USER_APP_DIR"
+elif [ -f "$SYS_APP_DIR/shell.qml" ]; then
+    APP_DIR="$SYS_APP_DIR"
+else
+    echo "Error: Caelestia Calc files not found." >&2
+    exit 1
+fi
+
+PID_FILE="${XDG_RUNTIME_DIR:-/tmp}/caelestia-calc.pid"
 QS_BIN="$(command -v qs || command -v quickshell)"
 if [ -z "$QS_BIN" ]; then
-    echo "Erro: quickshell (qs) não encontrado no PATH." >&2
+    echo "Error: quickshell (qs) not found in PATH." >&2
     exit 1
 fi
 

@@ -1,0 +1,30 @@
+pkgname=caelestia-calc
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Floating Material 3 Expressive scientific calculator for Caelestia Shell (Quickshell + qalc)"
+arch=('any')
+url="https://github.com/brayanluc/caelestia-calc"
+license=('MIT')
+depends=('quickshell' 'libqalculate' 'wl-clipboard')
+makedepends=('git')
+source=("git+https://github.com/brayanluc/caelestia-calc.git#tag=v${pkgver}")
+sha256sums=('SKIP')
+
+package() {
+    cd "$srcdir/$pkgname"
+
+    install -dm755 "$pkgdir/usr/share/caelestia-calc"
+    install -Dm644 *.qml qmldir "$pkgdir/usr/share/caelestia-calc/"
+    install -Dm755 bin/caelestia-calc "$pkgdir/usr/bin/caelestia-calc"
+    install -Dm644 assets/caelestia-calc.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/caelestia-calc.svg"
+
+    install -dm755 "$pkgdir/usr/share/applications"
+    sed \
+        -e 's|@EXEC@|/usr/bin/caelestia-calc|g' \
+        -e 's|@ICON@|caelestia-calc|g' \
+        assets/caelestia-calc.desktop > "$pkgdir/usr/share/applications/caelestia-calc.desktop"
+
+    if [ -f LICENSE ]; then
+        install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    fi
+}

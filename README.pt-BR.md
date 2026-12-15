@@ -38,16 +38,46 @@ Calculadora científica flutuante pensada para o **Caelestia Shell**, construíd
 
 ## Instalação
 
+### Instalação Rápida (One-Liner — Qualquer Linux / Wayland)
+
+Instala em `~/.local/` e remove o clone temporário automaticamente:
+
 ```sh
-git clone [https://github.com/brayanluc/caelestia-calc.git](https://github.com/brayanluc/caelestia-calc.git) ~/.local/share/caelestia-calc
-~/.local/share/caelestia-calc/install.sh
+git clone --depth 1 [https://github.com/brayanluc/caelestia-calc.git](https://github.com/brayanluc/caelestia-calc.git) /tmp/caelestia-calc && /tmp/caelestia-calc/install.sh && rm -rf /tmp/caelestia-calc
 ```
 
-O instalador configura:
-- **App:** `~/.local/share/caelestia-calc`
-- **Binário:** `~/.local/bin/caelestia-calc`
-- **Ícone SVG:** `~/.local/share/icons/hicolor/scalable/apps/caelestia-calc.svg`
-- **Atalho no launcher:** `~/.local/share/applications/caelestia-calc.desktop`
+### Arch / CachyOS — Pacote Pronto (GitHub Releases)
+
+Baixe o arquivo `.pkg.tar.zst` na página de [Releases](https://github.com/brayanluc/caelestia-calc/releases/latest) e instale direto com o `pacman`:
+
+```sh
+sudo pacman -U caelestia-calc-1.0.0-1-any.pkg.tar.zst
+```
+
+### Arch / CachyOS — Compilar Localmente (`makepkg`)
+
+```sh
+git clone --depth 1 [https://github.com/brayanluc/caelestia-calc.git](https://github.com/brayanluc/caelestia-calc.git) /tmp/caelestia-calc
+cd /tmp/caelestia-calc/aur
+makepkg -si
+rm -rf /tmp/caelestia-calc
+```
+
+> **Nota:** o `aur/PKGBUILD` já está pronto para publicação no AUR assim que o cadastro de novas contas reabrir.
+
+## Desinstalação
+
+Se instalou pelo script rápido:
+
+```sh
+git clone --depth 1 [https://github.com/brayanluc/caelestia-calc.git](https://github.com/brayanluc/caelestia-calc.git) /tmp/caelestia-calc && /tmp/caelestia-calc/uninstall.sh && rm -rf /tmp/caelestia-calc
+```
+
+Se instalou via `pacman` / `makepkg`:
+
+```sh
+sudo pacman -Rns caelestia-calc
+```
 
 ## Atalho global e centralização (Hyprland + Caelestia)
 
